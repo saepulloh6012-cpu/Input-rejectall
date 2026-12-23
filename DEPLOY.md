@@ -1,5 +1,11 @@
 # Deploy
 
+## GitHub Pages (mode lokal)
+
+Situs: https://saepulloh6012-cpu.github.io/Input-rejectall/ (form lama: `lama.html`). Isinya berasal dari branch `gh-pages`.
+
+Memperbarui: `cd web && BASE_PATH=/Input-rejectall/ npm run build`, lalu push isi `dist/`, salinan form lama sebagai `lama.html`, dan file kosong `.nojekyll` ke `gh-pages`. Bila situs belum muncul: Settings → Pages → Deploy from a branch → `gh-pages`, `/ (root)`.
+
 ## 1. Frontend di Cloudflare Pages
 
 | Setelan | Nilai |

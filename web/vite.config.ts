@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  base: process.env.BASE_PATH || '/', // GitHub Pages: /Input-rejectall/
   plugins: [
     react(),
     VitePWA({
