@@ -500,6 +500,98 @@ body:not(.satu-layar) .tv-exit{display:none}
   /* Panel filter jadi laci yang muncul dari kiri, bukan tumpukan panjang
      yang mendorong isi dashboard ke bawah. */
           }
+/* ============================================================
+   TAMPILAN HP (<= 720px). Desktop dan Mode TV tidak berubah.
+   ========================================================== */
+.lompat,.hp-filter,.hp-lagi{display:none}
+@media screen and (max-width:720px){
+  html,body{height:auto}
+  body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
+  body:not(.satu-layar) .main{display:flex;flex-direction:column;padding:10px 10px 28px}
+  .main>*{min-width:0}
+  #quality{order:9}
+  .alert{font-size:13px;line-height:1.55;padding:10px 12px}
+  button,.btn,.dd__tombol,.dd__item{touch-action:manipulation;min-height:44px}
+  input,select{font-size:16px}
+
+  .hero{display:block;padding:10px 12px;margin-bottom:8px}
+  body.di-aplikasi .hero h1,#updated,#jadwal,body:not(.satu-layar) [onclick="setSatuLayar(true)"]{display:none}
+  .hero__sub{margin-top:2px;font-size:13px}
+  .hero__kanan{justify-content:space-between;gap:8px;margin-top:6px}
+  .hero__stamp{text-align:left;font-size:12.5px}
+
+  .toolbar{display:block;position:static;margin-bottom:0;max-width:100%;min-width:0}
+  .toolbar__baris{display:block;width:auto;min-width:0;padding:8px 10px 0}
+  .toolbar__label{display:none}
+  .seg{display:flex;width:100%;margin-bottom:8px;overflow-x:auto;scrollbar-width:none;border-radius:10px}
+  .seg button{flex:1 0 auto;white-space:nowrap;padding:0 14px;border-radius:8px;font-size:14px}
+  .hp-filter{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:48px;padding:0 14px;border:0;background:none;color:var(--txt);font:700 14px var(--font);text-align:left}
+  .hp-filter::after{content:"Ubah ▾";flex:none;color:var(--biru)}
+  .hp-filter[aria-expanded=true]::after{content:"Tutup ▴"}
+  .toolbar:not(.is-terbuka)>.toolbar__baris{display:none}
+  .toolbar.is-terbuka{padding-bottom:8px}
+  .toolbar__baris--filter{padding:0 10px}
+  .toolbar__baris--filter>.filterbar{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+  .toolbar__baris--filter>.filterbar__ringkas{display:flex;margin-top:8px}
+  .filterbar .dd{position:static}
+  .dd__tombol{width:100%;justify-content:space-between}
+  .dd__panel{max-height:70vh;overflow:auto;z-index:30;box-shadow:0 -8px 40px #0005}
+  .tautan{min-height:44px}
+  .fbar{display:flex;gap:6px;overflow-x:auto}
+  .fbar__pill{flex:none;min-height:36px;display:inline-flex;align-items:center}
+
+  .lompat:not(:empty){display:flex;gap:6px;position:sticky;top:0;z-index:20;margin:0 -10px;padding:8px 10px;overflow-x:auto;scrollbar-width:none;background:var(--bg);border-bottom:1px solid var(--line)}
+  .lompat a{flex:none;display:flex;align-items:center;min-height:40px;padding:0 12px;border-radius:20px;background:#fff;border:1px solid var(--line-strong);color:var(--txt);text-decoration:none;font-size:13.5px;font-weight:700}
+  .lompat a.is-on{background:var(--biru);border-color:var(--biru);color:#fff}
+  .bagian{scroll-margin-top:60px;margin:14px 0 8px}
+
+  .kpis{grid-template-columns:1fr 1fr;gap:8px}
+  .kpis>.kpi{padding:10px 12px;min-width:0;border-radius:12px}
+  .kpis>.kpi:first-child{grid-column:1/-1;background:var(--biru);color:#fff;border-color:var(--biru)}
+  .kpis>.kpi:first-child :is(.kpi__label,.kpi__value,.kpi__value small,.kpi__note){color:#fff}
+  .kpis>.kpi:first-child .kpi__spark{display:none}
+  .kpis>.kpi:first-child .delta{background:#fff;padding:2px 8px;border-radius:10px}
+  .kpis>.kpi:last-child:nth-child(even){grid-column:1/-1}
+  .kpi__label{font-size:11px;letter-spacing:.3px}
+  .kpi__value{margin-top:4px;font-size:clamp(20px,6.4vw,26px);overflow-wrap:anywhere}
+  .kpis>.kpi:first-child .kpi__value{font-size:38px}
+  .kpi__foot{flex-wrap:wrap;gap:2px 8px;margin-top:4px}
+  .kpi__note{font-size:12px}
+  .kpi__spark{height:24px;margin-top:4px}
+
+  .insight{padding:12px}
+  .insight li{font-size:14px;line-height:1.5}
+  .insight:not(.is-buka) li:nth-child(n+4){display:none}
+  .insight .hp-lagi{display:block;width:100%;margin-top:6px;border:0;background:none;color:var(--biru);font:700 13.5px var(--font)}
+
+  .grid,.grid--2,.grid--3{grid-template-columns:minmax(0,1fr);gap:8px;margin-bottom:8px}
+  .card{padding:12px;margin-bottom:8px;min-width:0;border-radius:12px}
+  .grid>.card{margin-bottom:0}
+  .card__title{font-size:15.5px}
+  .card.hp-lipat>.card__head{min-height:36px;align-items:center;flex-wrap:nowrap;cursor:pointer}
+  .card.hp-lipat>.card__head::after{content:"▾";margin-left:auto;color:var(--dim);font-size:18px}
+  .card.hp-lipat.is-buka>.card__head::after{content:"▴"}
+  .card.hp-lipat:not(.is-buka)>:not(.card__head){display:none}
+
+  .tablewrap{border-radius:8px;-webkit-overflow-scrolling:touch}
+  table{font-size:13px}
+  th,td{padding:9px 10px}
+  .tabel-ringkas :is(td,th):first-child{position:sticky;left:0;z-index:1;background:#fff;white-space:normal;min-width:104px;max-width:140px;box-shadow:1px 0 0 var(--line)}
+  .tabel-ringkas thead th:first-child{z-index:3;background:#EFEFEC}
+  .tabel-ringkas .baris-total td:first-child{background:#EEF2F6}
+
+  /* Detail Data: tiap baris jadi kartu */
+  #tbl{max-height:none;border:0;overflow:visible}
+  #tbl :is(table,thead,tbody){display:block}
+  #tbl thead tr{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+  #tbl th{position:static;flex:none;min-height:40px;border:1px solid var(--line);border-radius:20px;display:flex;align-items:center}
+  #tbl tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:10px 12px;margin-bottom:8px;border:1px solid var(--line);border-radius:10px;background:#fff}
+  #tbl td{padding:0;border:0;white-space:normal;text-align:left;overflow-wrap:anywhere;min-width:0}
+  #tbl td::before{content:attr(data-label);display:block;font-size:11px;color:var(--dim)}
+  #tbl td:empty{display:none}
+  #tbl td[data-label="Nama Item"]{grid-column:1/-1;order:-1;font-weight:700;font-size:14px}
+  #tbl td[data-label="Nama Item"]::before{display:none}
+}
 </style>
 </head>
 
@@ -559,6 +651,7 @@ body:not(.satu-layar) .tv-exit{display:none}
       </div>
     </div>
 
+    <nav class="lompat" id="lompat" aria-label="Bagian dashboard"></nav>
     <div class="fbar" id="fbar"></div>
     <div id="quality"></div>
     <div id="content">
@@ -2411,6 +2504,94 @@ try {
 } catch (e) {}
 
 reload(false);
+</script>
+
+<script>
+/* ---- Perilaku khusus HP. Membungkus fungsi yang ada, tanpa mengubah hitungan. ---- */
+(function(){
+  var hp = window.matchMedia('(max-width:720px)');
+  var terbuka = {};                       // kartu yang dibuka, diingat antar render
+  var diAplikasi = location.hash === '#app';
+  if (diAplikasi) document.body.classList.add('di-aplikasi');
+
+  var alat = document.getElementById('toolbar');
+  var tombol = document.createElement('button');
+  tombol.type = 'button';
+  tombol.className = 'hp-filter';
+  tombol.setAttribute('aria-expanded', 'false');
+  tombol.textContent = 'Filter';
+  alat.insertBefore(tombol, alat.firstChild);
+  tombol.onclick = function(){
+    var buka = alat.classList.toggle('is-terbuka');
+    tombol.setAttribute('aria-expanded', buka);
+  };
+
+  /* lompat tanpa mengubah alamat: hash #app harus tetap */
+  var lompat = document.getElementById('lompat');
+  lompat.addEventListener('click', function(e){
+    var a = e.target.closest('a');
+    if (!a) return;
+    e.preventDefault();
+    var tujuan = document.getElementById(a.getAttribute('href').slice(1));
+    if (tujuan) tujuan.scrollIntoView({ block:'start' });
+    [].forEach.call(lompat.children, function(x){ x.classList.toggle('is-on', x === a); });
+  });
+
+  function rapikan(){
+    var aktif = 0;
+    for (var d in FILTER) aktif += Object.keys(FILTER[d]).length;
+    tombol.textContent = [PRODUK, PLANT === 'semua' ? 'Semua Plant' : PLANT, M().nama,
+      aktif ? aktif + ' filter' : ''].filter(Boolean).join(' · ');
+
+    var isi = document.getElementById('content');
+    if (!isi.querySelector('.bagian')) lompat.innerHTML = '';
+    [].forEach.call(isi.querySelectorAll('.card'), function(k){
+      var kepala = k.querySelector(':scope > .card__head');
+      if (!hp.matches || !kepala || k.id === 'kartuDetail' || !k.querySelector('.tablewrap')) return;
+      var nama = kepala.textContent.trim();
+      k.classList.add('hp-lipat');
+      k.classList.toggle('is-buka', !!terbuka[nama]);
+      kepala.tabIndex = 0;
+      kepala.setAttribute('role', 'button');
+      kepala.setAttribute('aria-expanded', !!terbuka[nama]);
+      kepala.onclick = function(){
+        terbuka[nama] = k.classList.toggle('is-buka');
+        kepala.setAttribute('aria-expanded', terbuka[nama]);
+      };
+      kepala.onkeydown = function(e){
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); kepala.click(); }
+      };
+    });
+    var cat = isi.querySelector('.insight');
+    if (cat && cat.querySelectorAll('li').length > 3 && !cat.querySelector('.hp-lagi')) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hp-lagi';
+      b.textContent = 'Lihat semua catatan';
+      b.onclick = function(){
+        b.textContent = cat.classList.toggle('is-buka') ? 'Ringkas' : 'Lihat semua catatan';
+      };
+      cat.appendChild(b);
+    }
+  }
+
+  var renderAsli = render;
+  render = function(){ renderAsli(); rapikan(); };
+
+  var tabelAsli = isiTabel;
+  isiTabel = function(){
+    tabelAsli();
+    var judul = [].map.call(document.querySelectorAll('#tbl th'), function(th){
+      return th.textContent.replace(/[\u2191\u2193]/g, '').trim();
+    });
+    [].forEach.call(document.querySelectorAll('#tbl tbody tr'), function(tr){
+      [].forEach.call(tr.children, function(td, i){ td.setAttribute('data-label', judul[i]); });
+    });
+  };
+
+  hp.addEventListener('change', function(){ if (RAW) render(); });
+  if (RAW) render();                      // data contoh sudah tergambar sebelum skrip ini
+})();
 </script>
 </body>
 </html>
