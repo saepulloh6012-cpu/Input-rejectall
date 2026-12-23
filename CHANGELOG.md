@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+- Tab Dashboard di aplikasi web memakai dashboard yang sudah ada, dengan data temuan aplikasi.
 - Aplikasi web baru (`web/`) dengan penyimpanan IndexedDB, service worker, dan migrasi data lama.
 - API opsional (`server/`) dengan login, hak akses per peran, PostgreSQL, dan Redis.
 - Form lama: tombol "Unduh cadangan (JSON)" untuk memindahkan data.

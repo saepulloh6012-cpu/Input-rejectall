@@ -137,3 +137,4 @@ h1,.sec{letter-spacing:0}button:active{transform:scale(.99)}
 /* ===== React ===== */
 .card[data-s]{content-visibility:auto;contain-intrinsic-size:auto 220px}
 .sync{margin:0 0 8px;font-size:13px;color:var(--mut)}.login{max-width:360px;margin:40px auto;padding:16px}
+#dash{position:fixed;left:0;width:100%;border:0;background:#fff;z-index:2}

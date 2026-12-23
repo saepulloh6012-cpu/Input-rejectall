@@ -14,4 +14,4 @@ Backend Supabase (Auth, PostgreSQL dengan RLS, Storage untuk foto).
 
 ## Status aplikasi web
 
-Belum di-deploy. Dockerfile dan docker-compose belum dicoba dijalankan. Dashboard Apps Script belum dipindahkan. Harga dan tonase dihitung di HP, belum dihitung ulang di server. Login pertama perlu koneksi.
+Belum di-deploy. Dockerfile dan docker-compose belum dicoba dijalankan. Harga dan tonase dihitung di HP, belum dihitung ulang di server. Login pertama perlu koneksi.

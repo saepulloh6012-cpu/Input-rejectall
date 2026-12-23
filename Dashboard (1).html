@@ -738,6 +738,13 @@ function reload(force){
   document.getElementById('content').innerHTML =
     '<div class="state"><div class="spinner"></div>Mengambil data dari spreadsheet…</div>';
 
+  if (location.hash === '#app') {      // dipasang di dalam aplikasi form reject
+    dataAplikasi().then(onData, function (e){
+      document.getElementById('content').innerHTML =
+        '<div class="alert">Gagal memuat data: ' + esc(e && e.message ? e.message : e) + '</div>';
+    });
+    return;
+  }
   if (typeof google === 'undefined' || !google.script) {
     onData(dataContoh());              // dibuka langsung di browser → pratinjau
     return;
@@ -767,6 +774,7 @@ function onData(d){
 var TIMER_HARIAN = null;
 
 function jadwalkanUpdateHarian(){
+  if (RAW && RAW.aplikasi) return;     // di aplikasi, data disegarkan saat ada perubahan
   var jam = (RAW && RAW.jamUpdate != null) ? RAW.jamUpdate : 7;
   clearTimeout(TIMER_HARIAN);
 
@@ -783,6 +791,46 @@ function jadwalkanUpdateHarian(){
   TIMER_HARIAN = setTimeout(function(){
     reload(true);            // onData akan menjadwalkan hari berikutnya
   }, target - kini);
+}
+
+/* ---- Sumber data: temuan yang tersimpan di aplikasi (IndexedDB) ---- */
+function dataAplikasi(){
+  return new Promise(function (ok, gagal){
+    var buka = indexedDB.open('reject');
+    buka.onerror = function (){ gagal(buka.error); };
+    buka.onsuccess = function (){
+      var db = buka.result;
+      var minta = db.transaction('records').objectStore('records').getAll();
+      minta.onerror = function (){ db.close(); gagal(minta.error); };
+      minta.onsuccess = function (){ db.close(); ok(susunData(minta.result)); };
+    };
+  });
+}
+
+function susunData(records){
+  function angka(v){ return +String(v || 0).replace(/\./g, '').replace(',', '.') || 0; }
+  var rows = records.filter(function (r){ return r.status !== 'Ditolak'; }).map(function (r){
+    var p = String(r.tgl || '').split('-'), box = String(r.jenis || '').indexOf('Fitting') === 0;
+    var defect = String(r.defect || '');
+    return {
+      kel: box ? 'Fitting' : 'Pipa', uom: box ? 'BOX' : 'BTG',
+      plant: r.plant, pAsal: r.asalplant || '(kosong)', sj: r.nosj || '',
+      hari: (r.tglkirim && r.tglsampai) ? Math.round((new Date(r.tglsampai) - new Date(r.tglkirim)) / 864e5) : null,
+      kirim: r.tglkirim || '', sampai: r.tglsampai || '',
+      tgl: r.tgl, thn: +p[0] || 0, bln: +p[1] || 0,
+      week: p[2] ? 'Week ' + Math.min(5, Math.ceil(+p[2] / 7)) : '',
+      area: '', asal: r.asal, kat: r.kategori, defect: defect,
+      defectList: defect ? defect.split(', ') : [],
+      warna: r.warna, pic: r.pic, item: r.item, art: r.artikel || '',
+      grup: '', kelas: '', jenis: r.jenis, rak: r.rak,
+      qty: angka(r.qty), kg: angka(r.tonase) * 1000, rp: angka(r.total),
+      valid: r.status === 'Tervalidasi'
+    };
+  });
+  var tahun = {};
+  rows.forEach(function (r){ if (r.thn) tahun[r.thn] = 1; });
+  return { rows: rows, years: Object.keys(tahun).map(Number).sort(), aplikasi: true,
+           generatedAt: new Date().toLocaleString('id-ID'), issues: {}, masterIssues: 0 };
 }
 
 /** Data contoh untuk melihat tampilan tanpa spreadsheet. */
@@ -1571,6 +1619,7 @@ function render(){
 
   if (!rows.length) {
     document.getElementById('content').innerHTML =
+      RAW.aplikasi && !RAW.rows.length ? '<div class="state">Belum ada temuan.</div>' :
       '<div class="state">Tidak ada data untuk kombinasi filter ini.<br>'
       + 'Coba longgarkan filter di panel kiri.</div>';
     return;
@@ -1883,6 +1932,11 @@ function pillFilter(){
 }
 function catatanKualitas(){
   var box = document.getElementById('quality');
+  if (RAW.aplikasi) {
+    box.innerHTML = '<div class="alert alert--info">Dari temuan di aplikasi ini. Yang ditolak tidak '
+      + 'dihitung; status <b>CEK</b> berarti belum tervalidasi.</div>';
+    return;
+  }
   if (RAW.demo) {
     box.innerHTML = '<div class="alert"><b>Mode pratinjau.</b> File dibuka langsung di browser, '
       + 'jadi yang tampil data contoh untuk melihat tampilan. Setelah dipasang di Apps Script '
@@ -2049,7 +2103,7 @@ function blokSorotan(rows, banyakTahun){
   }
   var ga = kelompok(rows, 'area', function(r){ return r.qty; });
   var gk = kelompok(rows, 'kat',  function(r){ return r.qty; });
-  if (ga.length && gk.length) {
+  if (ga.length && gk.length && ga[0].k !== '(kosong)') {
     poin.push(['#A9762A', 'Paling banyak ditemukan di area <b>' + esc(ga[0].k) + '</b> ('
       + num(persen(ga[0].v, q), 1) + '%), didominasi kategori <b>' + esc(gk[0].k) + '</b>.']);
   }

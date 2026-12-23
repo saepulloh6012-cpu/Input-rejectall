@@ -5,3 +5,4 @@ __pycache__/
 .env
 *.tsbuildinfo
 dump.rdb
+web/public/dashboard.html

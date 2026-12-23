@@ -142,8 +142,12 @@ with sync_playwright() as p:
     pg.locator('.tabs button', has_text='PIC').click()
     expect(pg.locator('.tr')).to_have_count(n)
     tab(pg, 'Dashboard')
-    expect(pg.locator('#p3 > .kpi b').first).to_have_text('3')
+    dash = pg.frame_locator('#dash')
+    expect(dash.locator('#rowinfo')).to_have_text('3 dari 3 baris')
+    expect(dash.locator('.kpi__value').first).to_contain_text('6')  # batang: 3 (data lama) + 2 + 1
+    expect(dash.locator('#quality')).to_contain_text('Dari temuan di aplikasi')
     assert pg.evaluate('document.documentElement.scrollWidth') <= 390
+    assert dash.locator('body').evaluate('b => b.scrollWidth <= innerWidth + 1'), 'dashboard melebar di HP'
 
     # File cadangan dari form lama bisa dipulihkan, dua kali tidak menggandakan
     cadangan = pathlib.Path(tempfile.mkdtemp()) / 'c.json'
