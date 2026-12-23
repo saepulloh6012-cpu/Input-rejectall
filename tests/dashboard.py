@@ -1,6 +1,6 @@
 """Tes dashboard (mode pratinjau). Jalankan dari root repo: python3 tests/dashboard.py"""
 import pathlib
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 URL = (pathlib.Path(__file__).resolve().parent.parent / 'Dashboard (1).html').as_uri()
 
@@ -51,6 +51,28 @@ with sync_playwright() as p:
     assert ev('SATU_LAYAR'), 'tombol T tidak bekerja'
     pg.keyboard.press('Escape')
     assert not ev('SATU_LAYAR')
+
+    # Tampilan HP: tidak melebar, angka utama di layar pertama, tabel bisa dibuka
+    hp = b.new_page(viewport={'width': 360, 'height': 640}, has_touch=True, is_mobile=True)
+    hp.on('pageerror', lambda e: errs.append(str(e)))
+    hp.goto(URL)
+    assert hp.evaluate('document.documentElement.scrollWidth') <= 360, 'melebar di HP'
+    assert hp.locator('.kpi__value').first.bounding_box()['y'] < 500, 'angka utama tidak terlihat'
+    expect(hp.locator('#metricSeg')).to_be_hidden()
+    hp.click('.hp-filter')
+    hp.locator('#metricSeg button', has_text='Berat').click()
+    expect(hp.locator('.hp-filter')).to_contain_text('Berat')
+    hp.locator('#fg_thn .dd__tombol').click()
+    hp.locator('#fg_thn .dd__item').first.click()
+    expect(hp.locator('.hp-filter')).to_contain_text('1 filter')
+    kartu = hp.locator('.card.hp-lipat').first
+    expect(kartu.locator('.tablewrap')).to_be_hidden()
+    kartu.locator('.card__head').click()
+    expect(kartu.locator('.tablewrap')).to_be_visible()
+    hp.locator('.lompat a', has_text='Detail').click()
+    hp.get_by_role('button', name='Tampilkan').click()
+    expect(hp.locator('#tbl td[data-label="Plant"]').first).to_be_visible()
+    assert hp.evaluate('location.hash') == ''
 
     assert not errs, errs
     b.close()
