@@ -73,7 +73,7 @@ export default function App() {
           </p>
         )}
         {notice && <button className="sync" onClick={async () => { await putKv('notice', ''); qc.invalidateQueries({ queryKey: ['notice'] }); }}>{notice} (tutup)</button>}
-        {session?.peran === 'Admin' && records.some(r => !r.remote) && !pending && (
+        {session?.peran === 'Admin' && records.some(r => !r.remote && !r.uid.startsWith('dummy-')) && !pending && (
           <button className="go" onClick={async () => {
             try { setToast(`${await importLocal()} data lama diunggah.`); changed(); } catch (e) { setToast(`Unggah gagal: ${(e as Error).message}`); }
           }}>Unggah data lama di HP ini</button>

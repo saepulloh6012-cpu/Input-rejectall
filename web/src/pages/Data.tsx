@@ -2,6 +2,7 @@ import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 're
 import { db, getPhoto, restore, type LocalRec } from '../db';
 import { isBox, STATUS, toCsv, type Status, type User } from '../domain';
 import { api, enqueue, ONLINE_MODE } from '../sync';
+import { hapusDummy, isDummy, isiDummy } from '../dummy';
 
 const PAGE = 30;
 type Props = { records: LocalRec[]; user: User; onChanged: () => void; onInput: () => void };
@@ -48,6 +49,15 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
         }}>Salin CSV</button>
         <p role="status">{cm}</p>
       </details>
+      {!ONLINE_MODE && (
+        <details>
+          <summary>Data contoh (dummy)</summary>
+          <p>150 temuan karangan untuk mencoba tampilan. Bisa dihapus tanpa menyentuh data asli.</p>
+          {records.some(isDummy)
+            ? <button className="go" onClick={async () => { await hapusDummy(); onChanged(); }}>Hapus data contoh</button>
+            : <button className="go" onClick={async () => { await isiDummy(); onChanged(); }}>Isi data contoh</button>}
+        </details>
+      )}
       {!ONLINE_MODE || user.peran === 'Admin' ? (
         <details>
           <summary>Pulihkan dari file cadangan</summary>

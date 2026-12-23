@@ -159,6 +159,19 @@ with sync_playwright() as p:
         expect(pg.get_by_text(harap + ' dipulihkan')).to_be_visible()
         pg.set_input_files('input[aria-label="File cadangan"]', [])
 
+    # Data contoh: bisa diisi, tampil di dashboard, dan dihapus tanpa menyentuh data lain
+    if not ONLINE:
+        asli = pg.locator('.chips button').first.inner_text()
+        pg.locator('summary', has_text='Data contoh').click()
+        pg.get_by_role('button', name='Isi data contoh').click()
+        expect(pg.locator('.chips button').first).not_to_have_text(asli)
+        tab(pg, 'Dashboard')
+        expect(pg.frame_locator('#dash').locator('#rowinfo')).not_to_have_text('4 dari 4 baris')
+        tab(pg, 'Data')
+        pg.locator('summary', has_text='Data contoh').click()
+        pg.get_by_role('button', name='Hapus data contoh').click()
+        expect(pg.locator('.chips button').first).to_have_text(asli)
+
     assert not errs, errs
     b.close()
     print('LULUS', 'online' if ONLINE else 'lokal')

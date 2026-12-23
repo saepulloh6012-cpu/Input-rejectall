@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+- Data contoh (dummy) bisa diisi dan dihapus dari tab Data (mode lokal).
 - Dashboard di HP: pilihan digabung ke satu tombol, angka utama di layar pertama, tabel bisa dilipat, detail berbentuk kartu. Desktop dan Mode TV tidak berubah.
 - Tab Dashboard di aplikasi web memakai dashboard yang sudah ada, dengan data temuan aplikasi.
 - Aplikasi web baru (`web/`) dengan penyimpanan IndexedDB, service worker, dan migrasi data lama.

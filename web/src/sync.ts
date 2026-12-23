@@ -122,7 +122,7 @@ export async function enqueue(op: Op) {
 /** Unggah data lama di HP ini ke server (khusus Admin). */
 export async function importLocal() {
   const d = await db;
-  const local = (await d.getAll('records')).filter(r => !r.remote);
+  const local = (await d.getAll('records')).filter(r => !r.remote && !r.uid.startsWith('dummy-'));
   const { version } = await (await api('/master?have=0')).json();
   if (!version) {
     const res = await api('/master', { method: 'PUT', body: JSON.stringify({ master: await getMaster(), version: 0 }) });
