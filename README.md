@@ -6,6 +6,8 @@ Peran: PIC (input), SPV (validasi tahap 1), Admin (validasi tahap 2 dan master d
 
 Data disimpan di `localStorage` perangkat. Belum ada server, login, atau sinkronisasi antar HP.
 
-Tes: `python3 tests/smoke.py` (butuh Playwright dan Chromium).
+`Dashboard (1).html` adalah halaman dashboard untuk Google Apps Script; `Code.gs`-nya tidak ada di repo ini. Dibuka langsung di browser, ia menampilkan data contoh.
+
+Tes: `python3 tests/smoke.py` dan `python3 tests/dashboard.py` (butuh Playwright dan Chromium).
 
 Dokumen lain: [ARCHITECTURE.md](ARCHITECTURE.md), [CHANGELOG.md](CHANGELOG.md), [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).

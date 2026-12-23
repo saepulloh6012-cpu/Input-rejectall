@@ -1513,7 +1513,10 @@ function setSatuLayar(nyala) {
 
 /** Tekan T untuk berpindah mode tanpa mouse. */
 document.addEventListener('keydown', function (e) {
-  if (e.key === 't' || e.key === 'T') setSatuLayar(!SATU_LAYAR);
+  var mengetik = e.target && e.target.closest && e.target.closest('input, textarea, select');
+  if ((e.key === 't' || e.key === 'T') && !mengetik && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    setSatuLayar(!SATU_LAYAR);
+  }
   if (e.key === 'Escape' && SATU_LAYAR) setSatuLayar(false);
 });
 
@@ -2290,12 +2293,12 @@ function isiTabel(){
   KOLOM.forEach(function(c){
     var angka = ['qty','kg','rp'].indexOf(c[0]) >= 0;
     h += '<th class="' + (angka ? 'is-num' : '') + '" onclick="urutkan(&quot;' + c[0] + '&quot;)">'
-      +  c[1] + (SORT.key === c[0] ? (SORT.dir === -1 ? ' &#8595;' : ' &#8593;') : '') + '</th>';
+      +  (c[0] === 'qty' ? (sat() === 'box' ? 'Box' : 'Btg') : c[1]) + (SORT.key === c[0] ? (SORT.dir === -1 ? ' &#8595;' : ' &#8593;') : '') + '</th>';
   });
   h += '<th>Status</th></tr></thead><tbody>';
   tampil.forEach(function(r){
     h += '<tr>'
-      +  '<td>' + tanggalID(r.tgl) + '</td><td>' + esc(r.plant) + '</td>'
+      +  '<td>' + esc(tanggalID(r.tgl)) + '</td><td>' + esc(r.plant) + '</td>'
       +  '<td>' + esc(r.pAsal === '(kosong)' ? '' : (r.pAsal || '')) + '</td>'
       +  '<td>' + esc(r.week) + '</td><td>' + esc(r.area) + '</td>'
       +  '<td>' + esc(r.asal) + '</td><td>' + esc(r.kat) + '</td><td>' + esc(r.defect) + '</td>'
@@ -2316,7 +2319,7 @@ function isiTabel(){
 function exportCSV(){
   var rows = terpilih();
   var judul = ['Tanggal','Plant','Asal Plant','No. SJ','Hari di Jalan','Tahun','Bulan','Week','Area','Asal Reject','Kategori Reject','Jenis Defect',
-               'Warna Coretan','PIC','Nama Item','Artikel','Group','Kelas','Jumlah (btg)',
+               'Warna Coretan','PIC','Nama Item','Artikel','Group','Kelas','Jumlah (' + sat() + ')',
                'Berat (kg)','Nilai (Rp)','Status'];
   var baris = [judul.join(';')];
   rows.forEach(function(r){
@@ -2324,13 +2327,20 @@ function exportCSV(){
                 (r.hari === null || r.hari === undefined) ? '' : r.hari,
                 r.thn, BULAN[r.bln] || '', r.week, r.area, r.asal, r.kat, r.defect, r.warna,
                 r.pic, r.item, r.art, r.grup, r.kelas, r.qty, r.kg, r.rp, r.valid ? 'OK' : 'CEK']
-      .map(function(x){ return '"' + String(x === null || x === undefined ? '' : x).replace(/"/g, '""') + '"'; })
+      .map(function(x){
+        var s = String(x === null || x === undefined ? '' : x);
+        // teks yang diawali = + - @ akan dijalankan Excel sebagai rumus
+        if (typeof x === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+        return '"' + s.replace(/"/g, '""') + '"';
+      })
       .join(';'));
   });
   var blob = new Blob(['\ufeff' + baris.join('\n')], { type:'text/csv;charset=utf-8;' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'reject_pipa_LA_' + new Date().toISOString().slice(0, 10) + '.csv';
+  var kini = new Date();
+  var hariIni = new Date(kini - kini.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  a.download = 'reject_pipa_LA_' + hariIni + '.csv';
   a.click();
 }
 
