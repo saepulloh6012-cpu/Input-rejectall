@@ -1,0 +1,24 @@
+services:
+  api:
+    build: ./server
+    restart: unless-stopped
+    ports: ["127.0.0.1:8787:8787"]
+    environment:
+      DATABASE_URL: postgres://reject:${POSTGRES_PASSWORD:?isi di .env}@db:5432/reject
+      REDIS_URL: redis://redis:6379
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?isi di .env}
+      ALLOW_ORIGIN: ${ALLOW_ORIGIN:-}
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: reject, POSTGRES_DB: reject, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?isi di .env}" }
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U reject"], interval: 5s, retries: 10 }
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+volumes:
+  pg:

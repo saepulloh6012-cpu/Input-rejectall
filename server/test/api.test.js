@@ -1,0 +1,65 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createApp } from '../src/app.js';
+
+test('API: hak akses, alur validasi, sinkron, foto', async t => {
+  const app = await createApp({ databaseUrl: process.env.DATABASE_URL, redisUrl: process.env.REDIS_URL, adminPassword: 'rahasia-admin' });
+  await app.pool.query('TRUNCATE photos, records, master; DELETE FROM passwords WHERE nama<>\'Admin\'; UPDATE counter SET rev=0');
+  await app.redis.flushDb();
+  await new Promise(r => app.server.listen(0, r));
+  t.after(() => app.close());
+  const base = `http://localhost:${app.server.address().port}`;
+  const call = async (token, method, path, body) => {
+    const raw = Buffer.isBuffer(body);
+    const res = await fetch(base + path, { method, body: raw ? body : body && JSON.stringify(body), headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    const type = res.headers.get('content-type') || '';
+    return { status: res.status, body: type.includes('json') ? await res.json() : Buffer.from(await res.arrayBuffer()) };
+  };
+  const login = async (nama, password) => (await call(null, 'POST', '/login', { nama, password })).body.token;
+
+  assert.equal((await call(null, 'GET', '/records')).status, 401);
+  const admin = await login('Admin', 'rahasia-admin');
+  const users = 'Budi|PIC|Plant Cibitung\nSari|PIC|Plant Lemah Abang\nSpvC|SPV|Plant Cibitung\nSpvL|SPV|Plant Lemah Abang';
+  const m = { plant: {}, defect: 'Produksi|Basah', users };
+  assert.equal((await call(admin, 'PUT', '/master', { master: m, version: 0 })).body.version, 1);
+  assert.equal((await call(admin, 'PUT', '/master', { master: m, version: 0 })).status, 409);
+  for (const nama of ['Budi', 'Sari', 'SpvC', 'SpvL']) assert.equal((await call(admin, 'POST', '/password', { nama, password: 'sandi-' + nama + '-1' })).status, 200);
+  const [budi, sari, spvC, spvL] = await Promise.all(['Budi', 'Sari', 'SpvC', 'SpvL'].map(n => login(n, `sandi-${n}-1`)));
+  assert.equal((await call(budi, 'PUT', '/master', { master: m, version: 1 })).status, 403);
+
+  const rec = { uid: 'uid-test-0001', id: 1, tgl: '2026-12-23', asal: 'Produksi', plant: 'Plant Lemah Abang', pic: 'x', jenis: 'Pipa Standart', item: 'A', defect: 'Basah', kategori: 'K', qty: '2', status: 'Tervalidasi' };
+  assert.equal((await call(budi, 'POST', '/records', { ...rec, qty: '1.5' })).status, 400);
+  assert.equal((await call(budi, 'POST', '/records', rec)).status, 200);
+  assert.equal((await call(budi, 'POST', '/records', rec)).status, 200); // kirim ulang tidak menggandakan
+  let got = (await call(budi, 'GET', '/records?since=0')).body;
+  assert.equal(got.rows.length, 1);
+  // server tidak percaya plant, pic, status dari klien
+  assert.deepEqual([got.rows[0].plant, got.rows[0].pic, got.rows[0].status], ['Plant Cibitung', 'Budi', 'Menunggu SPV']);
+  assert.equal((await call(sari, 'GET', '/records?since=0')).body.rows.length, 0);
+  assert.equal((await call(budi, 'GET', `/records?since=${got.rev}`)).body.rows.length, 0);
+
+  const webp = Buffer.from('RIFF\x04\x00\x00\x00WEBPxxxx', 'latin1');
+  assert.equal((await call(sari, 'PUT', `/records/${rec.uid}/photo`, webp)).status, 403);
+  assert.equal((await call(budi, 'PUT', `/records/${rec.uid}/photo`, Buffer.from('<svg>'))).status, 415);
+  assert.equal((await call(budi, 'PUT', `/records/${rec.uid}/photo`, webp)).status, 200);
+  assert.deepEqual((await call(spvC, 'GET', `/records/${rec.uid}/photo`)).body, webp);
+  assert.equal((await call(spvL, 'GET', `/records/${rec.uid}/photo`)).status, 404);
+  got = (await call(spvC, 'GET', `/records?since=${got.rev}`)).body;
+  assert.equal(got.rows[0].hasFoto, true);
+
+  const st = `/records/${rec.uid}/status`;
+  assert.equal((await call(spvL, 'POST', st, { status: 'Menunggu Admin' })).status, 403);
+  assert.equal((await call(budi, 'POST', st, { status: 'Menunggu Admin' })).status, 403);
+  assert.equal((await call(spvC, 'POST', st, { status: 'Tervalidasi' })).status, 400);
+  assert.equal((await call(admin, 'POST', st, { status: 'Tervalidasi' })).status, 409);
+  assert.equal((await call(spvC, 'POST', st, { status: 'Menunggu Admin' })).status, 200);
+  assert.equal((await call(admin, 'POST', st, { status: 'Ditolak', alasan: ' ' })).status, 400);
+  assert.equal((await call(admin, 'POST', st, { status: 'Tervalidasi' })).status, 200);
+  assert.equal((await call(budi, 'GET', `/records?since=${got.rev}`)).body.rows[0].status, 'Tervalidasi');
+
+  // user yang dihapus kehilangan akses; percobaan sandi dibatasi
+  await call(admin, 'PUT', '/master', { master: { ...m, users: users.replace('Sari|PIC|Plant Lemah Abang\n', '') }, version: 1 });
+  assert.equal((await call(sari, 'GET', '/records')).status, 401);
+  for (let i = 0; i < 10; i++) await login('Budi', 'salah');
+  assert.equal((await call(null, 'POST', '/login', { nama: 'Budi', password: 'sandi-Budi-1' })).status, 429);
+});

@@ -1,0 +1,122 @@
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { allRecords, db, getKv, getMaster, putKv } from './db';
+import { users, type Role, type User } from './domain';
+import { api, importLocal, login, logout, ONLINE_MODE, sync, type Session } from './sync';
+import Input from './pages/Input';
+
+const Data = lazy(() => import('./pages/Data'));
+const Setting = lazy(() => import('./pages/Setting'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+
+const BOLEH: Record<Role, number[]> = { PIC: [0, 1], SPV: [1], Admin: [1, 2, 3], Manager: [3, 1] };
+const TABS = [
+  ['Input', 'Input temuan', 'M12 5v14M5 12h14'],
+  ['Data', 'Data temuan', 'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5'],
+  ['Setting', 'Setting plant', 'M4 7h10m4 0h2M4 17h2m4 0h10M14 4v6M6 14v6'],
+  ['Dashboard', 'Dashboard', 'M4 20V11M12 20V4M20 20v-7'],
+];
+
+export default function App() {
+  const qc = useQueryClient();
+  const master = useQuery({ queryKey: ['master'], queryFn: getMaster }).data;
+  const records = useQuery({ queryKey: ['records'], queryFn: allRecords }).data;
+  const session = useQuery({ queryKey: ['session'], queryFn: async () => (await getKv<Session>('session')) || null }).data;
+  const localName = useQuery({ queryKey: ['user'], queryFn: async () => (await getKv<string>('user')) || '' }).data;
+  const status = useQuery({
+    queryKey: ['sync', session?.nama], enabled: ONLINE_MODE && !!session, networkMode: 'always', staleTime: 0,
+    refetchInterval: 30000, refetchOnReconnect: 'always', refetchOnWindowFocus: true,
+    queryFn: async () => {
+      try { await sync(); } finally { await qc.invalidateQueries({ predicate: q => q.queryKey[0] !== 'sync' }); }
+      return (await (await db).getAll('outbox')).map(o => o.error || '');
+    },
+  });
+  const notice = useQuery({ queryKey: ['notice'], queryFn: async () => (await getKv<string>('notice')) || '' }).data;
+  const [tab, setTab] = useState<number | null>(null);
+  const [toast, setToast] = useState('');
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 3500); return () => clearTimeout(t); }, [toast]);
+
+  if (!master || !records || session === undefined || localName === undefined) return null;
+  if (ONLINE_MODE && !session) return <Login onDone={() => { setTab(null); qc.invalidateQueries(); }} />;
+
+  const list = users(master);
+  const user: User = session ?? list.find(u => u.nama === localName) ?? list[0];
+  const boleh = BOLEH[user.peran] || [1];
+  const aktif = tab !== null && boleh.includes(tab) ? tab : boleh[0];
+  const go = (i: number) => { setTab(i); scrollTo(0, 0); };
+  const terlihat = records.filter(r => (user.peran === 'PIC' ? r.oleh === user.nama : user.peran === 'SPV' ? r.plant === user.plant : true));
+  const changed = () => { qc.invalidateQueries({ predicate: q => q.queryKey[0] !== 'sync' }); if (ONLINE_MODE) status.refetch(); };
+  const pending = status.data?.length ?? 0;
+  const ditolak = status.data?.find(Boolean);
+
+  return (
+    <>
+      <header>
+        <div className="ttl">
+          <h1>{TABS[aktif][1]}</h1>
+          <small id="ctx">{user.peran === 'PIC' || user.peran === 'SPV' ? `${user.peran}, ${user.plant}` : `${user.peran}, semua plant`}</small>
+        </div>
+        <div className="who">
+          {session ? (
+            <button id="akun" onClick={async () => { await logout(); setTab(null); qc.invalidateQueries(); }}>Keluar ({user.nama})</button>
+          ) : (
+            <select id="akun" aria-label="Masuk sebagai" value={user.nama} onChange={async e => { await putKv('user', e.target.value); setTab(null); qc.invalidateQueries({ queryKey: ['user'] }); }}>
+              {list.map(u => <option key={u.nama} value={u.nama}>{u.nama} ({u.peran})</option>)}
+            </select>
+          )}
+        </div>
+      </header>
+      <main>
+        {session && (pending > 0 || status.isError) && (
+          <p className="sync" role="status">
+            {ditolak ? `Server menolak: ${ditolak}` : pending ? `${pending} perubahan menunggu dikirim.` : 'Belum tersambung ke server. Data tetap bisa dipakai.'}
+          </p>
+        )}
+        {notice && <button className="sync" onClick={async () => { await putKv('notice', ''); qc.invalidateQueries({ queryKey: ['notice'] }); }}>{notice} (tutup)</button>}
+        {session?.peran === 'Admin' && records.some(r => !r.remote) && !pending && (
+          <button className="go" onClick={async () => {
+            try { setToast(`${await importLocal()} data lama diunggah.`); changed(); } catch (e) { setToast(`Unggah gagal: ${(e as Error).message}`); }
+          }}>Unggah data lama di HP ini</button>
+        )}
+        {/* Input tetap terpasang supaya isian tidak hilang saat pindah tab */}
+        {boleh.includes(0) && <Input key={user.nama} hidden={aktif !== 0} master={master} user={user} onSaved={msg => { setToast(msg); changed(); }} />}
+        <Suspense fallback={<p className="empty">Memuat…</p>}>
+          {aktif === 1 && <Data key={user.nama} records={terlihat} user={user} onChanged={changed} onInput={() => go(0)} />}
+          {aktif === 2 && <Setting master={master} user={user} onSaved={changed}
+            setPassword={session ? (nama, password) => api('/password', { method: 'POST', body: JSON.stringify({ nama, password }) }) : undefined} />}
+          {aktif === 3 && <Dashboard records={records} />}
+        </Suspense>
+      </main>
+      <nav aria-label="Menu utama" hidden={boleh.length < 2}>
+        {TABS.map((t, i) => boleh.includes(i) && (
+          <button key={t[0]} type="button" className={aktif === i ? 'on' : ''} onClick={() => go(i)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={t[2]} /></svg><span>{t[0]}</span>
+          </button>
+        ))}
+      </nav>
+      {toast && <div id="toast" role="status">{toast}</div>}
+    </>
+  );
+}
+
+function Login({ onDone }: { onDone: () => void }) {
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setBusy(true); setErr('');
+    try { await login(String(f.get('nama')).trim(), String(f.get('password'))); onDone(); }
+    catch (x) { setErr((x as Error).message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <form className="login" onSubmit={submit}>
+      <h2>Masuk</h2>
+      <label htmlFor="nama">Nama</label><input id="nama" name="nama" autoComplete="username" required />
+      <label htmlFor="password">Kata sandi</label><input id="password" name="password" type="password" autoComplete="current-password" required />
+      {err && <p className="err" role="alert">{err}</p>}
+      <button className="go" disabled={busy}>{busy ? 'Memeriksa…' : 'Masuk'}</button>
+    </form>
+  );
+}

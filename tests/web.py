@@ -1,0 +1,160 @@
+"""Tes aplikasi React. Jalankan `npm run build && npm run preview -- --port 4173` di web/, lalu: python3 tests/web.py
+Set ONLINE=1 bila build memakai VITE_API_URL=/api dan server API jalan di :8787 dengan database kosong."""
+import base64, json, os, pathlib, tempfile
+from playwright.sync_api import sync_playwright, expect
+
+BASE = os.environ.get('BASE', 'http://localhost:4173/')
+ONLINE = os.environ.get('ONLINE') == '1'
+PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+LAMA = {'id': 1, 'tgl': '2026-12-01', 'asal': 'Produksi', 'plant': 'Plant Cibitung', 'pic': 'Nama PIC Cbt', 'jenis': 'Pipa Standart', 'item': 'ITEM LAMA',
+        'defect': 'Basah', 'kategori': 'Handling Muat', 'qty': '3', 'total': '300.000', 'tonase': '0,015', 'oleh': 'Nama PIC Cbt', 'status': 'Menunggu SPV',
+        'foto64': 'data:image/png;base64,' + base64.b64encode(PNG).decode()}
+
+
+def isi(pg):
+    pg.locator('#v-asal button', has_text='Produksi').click()
+    pg.locator('#v-jenis button').click()
+    pg.locator('#opts label', has_text='Pipa Standart').click()
+    pg.locator('#v-item button').click()
+    pg.locator('#opts label').first.click()
+    pg.locator('#v-defect button').first.click()
+    pg.locator('#v-kategori button').click()
+    pg.locator('#opts label').first.click()
+    pg.locator('#v-warna button').click()
+    pg.locator('#opts label').first.click()
+
+
+def tab(pg, nama):
+    pg.locator('nav button', has_text=nama).click()
+
+
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    errs = []
+
+    def buka(seed=None):
+        ctx = b.new_context(viewport={'width': 390, 'height': 800})
+        if seed:
+            ctx.add_init_script('if(!localStorage.getItem("rj_data"))localStorage.setItem("rj_data",%s)' % json.dumps(json.dumps(seed)))
+        pg = ctx.new_page()
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        if os.environ.get('DEBUG'):
+            pg.on('response', lambda r: '/api/' in r.url and print('NET', r.request.method, r.url, r.status))
+            pg.on('console', lambda m: print('CONSOLE', m.text))
+        pg.goto(BASE)
+        return ctx, pg
+
+    def masuk(pg, nama, sandi=None):
+        if not ONLINE:
+            pg.select_option('#akun', nama)
+            return
+        if pg.locator('button#akun').count():
+            pg.click('button#akun')
+        pg.fill('#nama', nama)
+        pg.fill('#password', sandi or 'sandi-uji-123')
+        pg.click('.login button')
+        expect(pg.locator('button#akun')).to_be_visible()
+
+    ctx, pg = buka(seed=[LAMA])
+    if ONLINE:
+        masuk(pg, 'Admin', 'rahasia-admin')
+        pg.get_by_role('button', name='Unggah data lama di HP ini').click()
+        expect(pg.locator('#toast')).to_contain_text('1 data lama')
+        tab(pg, 'Setting')
+        pg.click('#save')
+        expect(pg.locator('#sm')).to_contain_text('tersimpan')
+        pg.locator('.tabs button', has_text='User').click()
+        for nama in ('Nama PIC Cbt', 'SPV Cibitung'):
+            pg.select_option('select[aria-label=User]', nama)
+            pg.fill('input[aria-label="Kata sandi baru"]', 'sandi-uji-123')
+            pg.get_by_role('button', name='Simpan sandi').click()
+            expect(pg.locator('#sm')).to_contain_text('Kata sandi disimpan')
+
+    # PIC: data lama ikut pindah, validasi isian, simpan dengan foto
+    masuk(pg, 'Nama PIC Cbt')
+    tab(pg, 'Data')
+    expect(pg.locator('.card[data-s]')).to_have_count(1)
+    expect(pg.locator('.card[data-s]')).to_contain_text('ITEM LAMA')
+    expect(pg.locator('img.thumb')).to_have_count(1)
+    tab(pg, 'Input')
+    pg.click('.save')
+    expect(pg.locator('#msg')).to_contain_text('Lengkapi')
+    isi(pg)
+    pg.fill('#qty', '1.5')
+    pg.click('.save')
+    expect(pg.locator('#msg')).to_contain_text('Qty')
+    pg.fill('#qty', '2')
+    pg.set_input_files('#foto', files=[{'name': 'a.png', 'mimeType': 'image/png', 'buffer': PNG}])
+    expect(pg.locator('#prev')).to_be_visible()
+    expect(pg.locator('#total')).to_have_value('200.000')
+    pg.click('.save')
+    expect(pg.locator('#toast')).to_contain_text('tersimpan')
+    tab(pg, 'Data')
+    expect(pg.locator('.card[data-s]')).to_have_count(2)
+
+    # Offline setelah service worker aktif: aplikasi terbuka dan bisa menyimpan
+    pg.evaluate('navigator.serviceWorker.ready.then(()=>1)')
+    pg.reload()
+    ctx.set_offline(True)
+    pg.reload()
+    tab(pg, 'Input')
+    isi(pg)
+    pg.click('.save')
+    expect(pg.locator('#toast')).to_contain_text('tersimpan')
+    tab(pg, 'Data')
+    expect(pg.locator('.card[data-s]')).to_have_count(3)
+    if ONLINE:
+        expect(pg.locator('.sync')).to_contain_text('menunggu')
+    ctx.set_offline(False)
+    if ONLINE:
+        pg.evaluate('dispatchEvent(new Event("online"))')
+        expect(pg.locator('.sync')).to_have_count(0, timeout=40000)
+
+    # SPV: di mode online pakai HP lain
+    if ONLINE:
+        ctx, pg = buka()
+    masuk(pg, 'SPV Cibitung')
+    expect(pg.locator('.card[data-s]')).to_have_count(3)
+    pg.locator('.card .act .ok').first.click()
+    expect(pg.locator('.card[data-s="Menunggu Admin"]')).to_have_count(1)
+    pg.locator('.card[data-s="Menunggu SPV"] .act .del').first.click()
+    expect(pg.locator('input[aria-invalid=true]')).to_have_count(1)
+    pg.fill('#q', 'item lama')
+    expect(pg.locator('.card[data-s]')).to_have_count(1)
+    pg.fill('#q', '')
+    pg.locator('summary', has_text='Ekspor CSV').click()
+    expect(pg.locator('#csv')).to_have_value(__import__('re').compile('ITEM LAMA'))
+
+    # Admin: validasi, master, baris kosong tidak tersimpan, dashboard
+    masuk(pg, 'Admin', 'rahasia-admin')
+    expect(pg.locator('.card[data-s="Menunggu Admin"]')).to_have_count(1)
+    pg.locator('.card .act .ok').first.click()
+    expect(pg.locator('.card[data-s="Tervalidasi"]')).to_have_count(1)
+    tab(pg, 'Setting')
+    for nama in ('PIC', 'Coretan', 'Item', 'Defect', 'User', 'Rak', 'Jenis item'):
+        pg.locator('.tabs').get_by_role('button', name=nama, exact=True).click()
+    pg.locator('.tabs button', has_text='PIC').click()
+    n = pg.locator('.tr').count()
+    pg.locator('.add').first.click()
+    pg.click('#save')
+    expect(pg.locator('#sm')).to_contain_text('tersimpan')
+    pg.locator('.tabs button', has_text='Rak').click()
+    pg.locator('.tabs button', has_text='PIC').click()
+    expect(pg.locator('.tr')).to_have_count(n)
+    tab(pg, 'Dashboard')
+    expect(pg.locator('#p3 > .kpi b').first).to_have_text('3')
+    assert pg.evaluate('document.documentElement.scrollWidth') <= 390
+
+    # File cadangan dari form lama bisa dipulihkan, dua kali tidak menggandakan
+    cadangan = pathlib.Path(tempfile.mkdtemp()) / 'c.json'
+    cadangan.write_text(json.dumps({'rj_data': [dict(LAMA, id=99, item='DARI CADANGAN')]}))
+    tab(pg, 'Data')
+    pg.locator('summary', has_text='Pulihkan').click()
+    for harap in ('1 temuan', '0 temuan'):
+        pg.set_input_files('input[aria-label="File cadangan"]', str(cadangan))
+        expect(pg.get_by_text(harap + ' dipulihkan')).to_be_visible()
+        pg.set_input_files('input[aria-label="File cadangan"]', [])
+
+    assert not errs, errs
+    b.close()
+    print('LULUS', 'online' if ONLINE else 'lokal')

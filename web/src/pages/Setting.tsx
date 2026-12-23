@@ -1,0 +1,116 @@
+import { useEffect, useRef, useState } from 'react';
+import { putKv } from '../db';
+import { J, lines, P, ROLES, users, type Master, type User } from '../domain';
+import { enqueue } from '../sync';
+
+const TAB = ['Jenis item', 'PIC', 'Coretan', 'Item', 'Defect', 'User', 'Rak'];
+type Col = { t: string; o?: readonly string[]; num?: boolean };
+
+/** Tabel berbasis teks "a|b|c" per baris. Baris kosong tidak ikut tersimpan. */
+function Tabel({ judul, info, cols, value, onChange }: { judul: string; info: string; cols: Col[]; value: string; onChange: (v: string) => void }) {
+  const id = useRef(0);
+  const row = (v: string[]) => ({ id: ++id.current, v: cols.map((c, i) => v[i] || c.o?.[0] || '') });
+  const [rows, setRows] = useState(() => lines(value).map(l => row(l.split('|'))));
+  const commit = (next: typeof rows) => {
+    setRows(next);
+    onChange(next.filter(r => r.v.some((x, i) => !cols[i].o && x.trim())).map(r => r.v.map(x => x.replace(/[|\n]/g, ' ').trim()).join('|')).join('\n'));
+  };
+  return (
+    <div className="card">
+      <div className="ch"><b>{judul}</b><small>{info}</small></div>
+      {rows.map(r => (
+        <div className={'tr' + (cols.length > 2 ? ' multi' : '')} key={r.id}>
+          {cols.map((c, i) => {
+            const set = (x: string) => commit(rows.map(y => (y.id === r.id ? { ...y, v: y.v.map((z, j) => (j === i ? x : z)) } : y)));
+            return (
+              <label key={c.t}>{c.t}
+                {c.o ? <select value={r.v[i]} onChange={e => set(e.target.value)}>{c.o.map(o => <option key={o}>{o}</option>)}</select>
+                  : <input inputMode={c.num ? 'decimal' : undefined} value={r.v[i]} onChange={e => set(e.target.value)} />}
+              </label>
+            );
+          })}
+          <button type="button" className="del" onClick={() => commit(rows.filter(y => y.id !== r.id))}>Hapus</button>
+        </div>
+      ))}
+      <button type="button" className="add" onClick={() => setRows([...rows, row([])])}>+ Tambah baris</button>
+    </div>
+  );
+}
+
+type Props = { master: Master; user: User; onSaved: () => void; setPassword?: (nama: string, password: string) => Promise<unknown> };
+export default function Setting({ master, user, onSaved, setPassword }: Props) {
+  const [m, setM] = useState(master);
+  const [dirty, setDirty] = useState(false);
+  const [plant, setPlant] = useState(P[0]);
+  const [tab, setTab] = useState(0);
+  const [massal, setMassal] = useState('');
+  const [rakKe, setRakKe] = useState(0);
+  const [sm, setSm] = useState('');
+  const [akun, setAkun] = useState({ nama: '', password: '' });
+  useEffect(() => { if (!dirty) setM(master); }, [master]); // eslint-disable-line react-hooks/exhaustive-deps
+  const d = m.plant[plant];
+  const touch = (next: Master) => { setM(next); setDirty(true); setSm('Ada perubahan yang belum disimpan.'); };
+  const cfg = (p: Partial<typeof d>) => touch({ ...m, plant: { ...m.plant, [plant]: { ...d, ...p } } });
+  const key = `${plant}-${tab}`;
+
+  async function simpan() {
+    const next = users(m).some(u => u.peran === 'Admin') ? m : { ...m, users: `${m.users}\nAdmin|Admin|${P[0]}` };
+    try {
+      await putKv('master', next);
+      await enqueue({ t: 'master', by: user.nama });
+      setM(next); setDirty(false); setSm('Perubahan tersimpan.'); onSaved();
+    } catch { setSm('Gagal menyimpan. Penyimpanan HP mungkin penuh.'); }
+  }
+
+  return (
+    <section id="p2">
+      <div id="mf">
+        <div className="ch"><h2>Konfigurasi plant</h2><small>Atur master data untuk tiap plant.</small></div>
+        <select className="pl" aria-label="Plant" value={plant} onChange={e => setPlant(e.target.value)}>{P.map(n => <option key={n}>{n}</option>)}</select>
+        <div className="stat">
+          {[['Jenis', d.jenis!.length], ['PIC', lines(d.pic).length], ['Coretan', lines(d.warna).length], ['Item', lines(d.item).length]].map(([t, n]) => <div key={t}><b>{n}</b><small>{t}</small></div>)}
+        </div>
+        <div className="tabs">{TAB.map((t, i) => <button type="button" key={t} className={i === tab ? 'on' : ''} onClick={() => setTab(i)}>{t}</button>)}</div>
+        {tab === 0 && (
+          <div className="card">
+            <div className="ch"><b>Jenis item aktif</b><small>Hanya yang aktif muncul di form {plant}.</small></div>
+            {J.map(j => <label className="sw" key={j}>{j}<input type="checkbox" checked={d.jenis!.includes(j)} onChange={e => cfg({ jenis: J.filter(y => (y === j ? e.target.checked : d.jenis!.includes(y))) })} /></label>)}
+          </div>
+        )}
+        {tab === 1 && <Tabel key={key} judul="Daftar PIC" info={`Nama yang bisa dipilih di ${plant}.`} cols={[{ t: 'Nama PIC' }]} value={d.pic} onChange={v => cfg({ pic: v })} />}
+        {tab === 2 && <Tabel key={key} judul="Warna coretan" info={`Standar coretan ${plant}.`} cols={[{ t: 'Warna' }]} value={d.warna} onChange={v => cfg({ warna: v })} />}
+        {tab === 3 && <Tabel key={key} judul="Master item" info={`Item, article number, harga, dan berat di ${plant}.`} cols={[{ t: 'Jenis', o: J }, { t: 'Nama item' }, { t: 'Article number' }, { t: 'Harga (Rp)', num: true }, { t: 'Berat (kg)', num: true }]} value={d.item} onChange={v => cfg({ item: v })} />}
+        {tab === 4 && <>
+          <Tabel key="defect" judul="Jenis defect" info="Berlaku untuk semua plant, sesuai asal reject." cols={[{ t: 'Asal reject' }, { t: 'Jenis defect' }]} value={m.defect} onChange={v => touch({ ...m, defect: v })} />
+          <Tabel key="kategori" judul="Category defect" info="Pilih jenis item untuk tiap category. Semua = muncul di semua jenis." cols={[{ t: 'Category' }, { t: 'Berlaku untuk', o: ['Semua', ...J] }]} value={m.kategori || ''} onChange={v => touch({ ...m, kategori: v })} />
+        </>}
+        {tab === 5 && <>
+          <Tabel key="users" judul="Manajemen user" info="Nama, peran, dan plant tiap pengguna." cols={[{ t: 'Nama' }, { t: 'Peran', o: ROLES }, { t: 'Plant', o: P }]} value={m.users || ''} onChange={v => touch({ ...m, users: v })} />
+          {setPassword && (
+            <div className="card">
+              <div className="ch"><b>Kata sandi user</b><small>Simpan perubahan user dulu, lalu atur sandinya (min. 8 karakter).</small></div>
+              <select aria-label="User" value={akun.nama} onChange={e => setAkun({ ...akun, nama: e.target.value })}><option value="">Pilih user</option>{users(master).map(u => <option key={u.nama}>{u.nama}</option>)}</select>
+              <input type="password" aria-label="Kata sandi baru" autoComplete="new-password" value={akun.password} onChange={e => setAkun({ ...akun, password: e.target.value })} />
+              <button type="button" className="add" onClick={() => setPassword(akun.nama, akun.password).then(() => { setSm('Kata sandi disimpan.'); setAkun({ nama: '', password: '' }); }, e => setSm((e as Error).message))}>Simpan sandi</button>
+            </div>
+          )}
+        </>}
+        {tab === 6 && <>
+          <Tabel key={key + rakKe} judul="Master rak" info={`Rak yang bisa dipilih di ${plant}.`} cols={[{ t: 'Kode rak' }]} value={d.rak || ''} onChange={v => cfg({ rak: v })} />
+          <div className="card">
+            <label htmlFor="massal">Tambah banyak sekaligus (satu rak per baris)</label>
+            <textarea id="massal" rows={3} value={massal} onChange={e => setMassal(e.target.value)} />
+            <button type="button" className="add" onClick={() => {
+              const baru = lines(massal).map(x => x.replace(/\|/g, ' '));
+              if (!baru.length) return;
+              cfg({ rak: [...new Set([...lines(d.rak), ...baru])].join('\n') });
+              setMassal(''); setRakKe(rakKe + 1);
+            }}>Masukkan ke daftar</button>
+          </div>
+        </>}
+      </div>
+      <button type="button" className={'go' + (dirty ? ' dirty' : '')} id="save" onClick={simpan}>Simpan perubahan</button>
+      <p id="sm" role="status">{sm}</p>
+    </section>
+  );
+}

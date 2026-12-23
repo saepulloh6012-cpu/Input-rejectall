@@ -1,5 +1,9 @@
 # Input-rejectall
 
+Dua versi form tersedia. `web/` (React + TypeScript + Vite, offline, opsional server di `server/`) adalah versi baru; lihat [DEPLOY.md](DEPLOY.md). `form-reject_versi_4.html` adalah versi lama yang tetap berfungsi.
+
+Tes versi baru: `npm ci` di `web/` dan `server/`, `npm test` di `server/` (PostgreSQL dan Redis untuk tes; isinya dihapus), dan `tests/web.py` (petunjuk di dalam file).
+
 Form temuan reject pipa dan fitting per plant. Satu file HTML, tanpa build: buka `form-reject_versi_4.html` di browser.
 
 Peran: PIC (input), SPV (validasi tahap 1), Admin (validasi tahap 2 dan master data), Manager (dashboard).

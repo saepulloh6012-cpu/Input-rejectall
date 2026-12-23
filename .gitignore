@@ -1,0 +1,7 @@
+node_modules/
+dist/
+dev-dist/
+__pycache__/
+.env
+*.tsbuildinfo
+dump.rdb

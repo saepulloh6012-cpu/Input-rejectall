@@ -1,0 +1,234 @@
+import http from 'node:http';
+import { randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import pg from 'pg';
+import { createClient } from 'redis';
+
+const scrypt = promisify(scryptCb);
+const PAGE = 500;
+const TTL = 60 * 60 * 24 * 7;
+const FIELDS = ['tgl', 'asal', 'plant', 'pic', 'jenis', 'scan', 'boxid', 'artikel', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna', 'asalplant', 'nosj', 'tglkirim', 'tglsampai'];
+const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak'];
+
+class Fail extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+const need = (ok, status, msg) => { if (!ok) throw new Fail(status, msg); };
+const text = (v, max = 300) => String(v ?? '').slice(0, max);
+
+async function hash(password, salt = randomBytes(16)) {
+  return salt.toString('hex') + ':' + (await scrypt(password, salt, 32)).toString('hex');
+}
+async function verify(password, stored) {
+  const [salt, key] = stored.split(':');
+  return timingSafeEqual(Buffer.from(key, 'hex'), await scrypt(password, Buffer.from(salt, 'hex'), 32));
+}
+async function body(req, max) {
+  const chunks = [];
+  let n = 0;
+  for await (const c of req) { n += c.length; need(n <= max, 413, 'Data terlalu besar'); chunks.push(c); }
+  return Buffer.concat(chunks);
+}
+const json = async (req, max = 200_000) => {
+  try { return JSON.parse((await body(req, max)).toString() || '{}'); }
+  catch (e) { throw e instanceof Fail ? e : new Fail(400, 'JSON tidak valid'); }
+};
+const imageType = b =>
+  b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg'
+    : b.toString('latin1', 0, 4) === '\x89PNG' ? 'image/png'
+    : b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP' ? 'image/webp'
+      : b.toString('ascii', 4, 12) === 'ftypavif' ? 'image/avif' : null;
+
+export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', adminPassword, allowOrigin }) {
+  const pool = new pg.Pool({ connectionString: databaseUrl, max: 10, statement_timeout: 10000 });
+  pool.on('error', e => console.error('pg', e.message));
+  const redis = createClient({ url: redisUrl });
+  redis.on('error', e => console.error('redis', e.message));
+  await redis.connect();
+  await pool.query(await readFile(new URL('../schema.sql', import.meta.url), 'utf8'));
+  if (adminPassword) {
+    need(adminPassword.length >= 8, 500, 'ADMIN_PASSWORD minimal 8 karakter');
+    await pool.query('INSERT INTO passwords VALUES ($1,$2) ON CONFLICT DO NOTHING', [adminUser, await hash(adminPassword)]);
+  }
+
+  async function master() {
+    const cached = await redis.get('master');
+    if (cached) return JSON.parse(cached);
+    const row = (await pool.query('SELECT version, data FROM master WHERE id=1')).rows[0] || { version: 0, data: null };
+    await redis.set('master', JSON.stringify(row), { EX: 30 });
+    return row;
+  }
+  /** Peran selalu diambil dari master terbaru, jadi user yang dihapus langsung kehilangan akses. */
+  async function findUser(nama) {
+    if (nama === adminUser) return { nama, peran: 'Admin', plant: 'Plant Cibitung' };
+    const line = String((await master()).data?.users || '').split('\n').map(l => l.split('|').map(x => x.trim())).find(u => u[0] === nama);
+    return line && ['PIC', 'SPV', 'Admin', 'Manager'].includes(line[1]) ? { nama, peran: line[1], plant: line[2] } : null;
+  }
+  async function auth(req) {
+    const token = (req.headers.authorization || '').replace(/^Bearer /, '');
+    const nama = token && (await redis.get('session:' + token));
+    const user = nama && (await findUser(nama));
+    need(user, 401, 'Silakan masuk lagi');
+    return { ...user, token };
+  }
+  const scope = u => (u.peran === 'PIC' ? ['oleh', u.nama] : u.peran === 'SPV' ? ['plant', u.plant] : null);
+  const visible = (u, r) => !scope(u) || r[scope(u)[0]] === scope(u)[1];
+
+  /** Semua penulisan lewat sini: baris counter terkunci sampai commit, jadi urutan rev tidak bisa terlewat. */
+  async function write(fn) {
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      const rev = (await c.query('UPDATE counter SET rev = rev + 1 WHERE id=1 RETURNING rev')).rows[0].rev;
+      const out = await fn(c, rev);
+      await c.query('COMMIT');
+      return out;
+    } catch (e) { await c.query('ROLLBACK'); throw e; }
+    finally { c.release(); }
+  }
+  async function insert(rec, { plant, oleh, status, log, alasan }) {
+    need(/^[\w.:\- ]{8,200}$/.test(rec.uid || ''), 400, 'uid tidak valid');
+    need(Number.isInteger(+rec.qty) && +rec.qty > 0, 400, 'Qty harus bilangan bulat');
+    const data = Object.fromEntries(FIELDS.map(k => [k, text(rec[k])]));
+    Object.assign(data, { id: +rec.id || Date.now(), plant, log, alasan });
+    for (const k of ['tgl', 'asal', 'plant', 'pic', 'jenis', 'item', 'defect', 'kategori']) need(data[k], 400, `Isian ${k} kosong`);
+    await write((c, rev) => c.query('INSERT INTO records VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (uid) DO NOTHING', [rec.uid, plant, oleh, status, rev, data]));
+  }
+
+  const routes = [
+    ['GET', /^\/health$/, async () => { await pool.query('SELECT 1'); await redis.ping(); return { ok: true }; }],
+    ['POST', /^\/login$/, async req => {
+      const { nama, password } = await json(req, 2000);
+      const key = `fail:${text(nama, 100)}`;
+      need(+(await redis.get(key)) < 10, 429, 'Terlalu banyak percobaan. Coba lagi 15 menit.');
+      const row = (await pool.query('SELECT hash FROM passwords WHERE nama=$1', [text(nama, 100)])).rows[0];
+      const user = row && (await verify(String(password), row.hash)) && (await findUser(nama));
+      if (!user) { await redis.multi().incr(key).expire(key, 900).exec(); throw new Fail(401, 'Nama atau kata sandi salah'); }
+      await redis.del(key);
+      const token = randomBytes(32).toString('hex');
+      await redis.set('session:' + token, user.nama, { EX: TTL });
+      return { ...user, token };
+    }],
+    ['POST', /^\/logout$/, async req => { await redis.del('session:' + (await auth(req)).token); return {}; }],
+    ['POST', /^\/password$/, async req => {
+      need((await auth(req)).peran === 'Admin', 403, 'Khusus Admin');
+      const { nama, password } = await json(req, 2000);
+      need(await findUser(nama), 400, 'User belum ada di server. Simpan daftar user dulu.');
+      need(String(password || '').length >= 8, 400, 'Kata sandi minimal 8 karakter');
+      await pool.query('INSERT INTO passwords VALUES ($1,$2) ON CONFLICT (nama) DO UPDATE SET hash=$2', [nama, await hash(password)]);
+      return {};
+    }],
+    ['GET', /^\/master$/, async (req, _, url) => {
+      await auth(req);
+      const m = await master();
+      return { version: m.version, master: +url.searchParams.get('have') === m.version ? null : m.data };
+    }],
+    ['PUT', /^\/master$/, async req => {
+      need((await auth(req)).peran === 'Admin', 403, 'Khusus Admin');
+      const { master: m, version } = await json(req, 2_000_000);
+      need(m && typeof m.plant === 'object' && typeof m.defect === 'string', 400, 'Master tidak valid');
+      const res = version
+        ? await pool.query('UPDATE master SET version=version+1, data=$1 WHERE id=1 AND version=$2 RETURNING version', [m, version])
+        : await pool.query('INSERT INTO master VALUES (1,1,$1) ON CONFLICT DO NOTHING RETURNING version', [m]);
+      need(res.rowCount, 409, 'Master sudah diubah dari perangkat lain. Ulangi perubahan Anda.');
+      await redis.del('master');
+      return { version: res.rows[0].version };
+    }],
+    ['GET', /^\/records$/, async (req, _, url) => {
+      const u = await auth(req);
+      const since = Math.max(0, +url.searchParams.get('since') || 0);
+      const rev = +(await pool.query('SELECT rev FROM counter WHERE id=1')).rows[0].rev;
+      if (since >= rev) return { rows: [], rev, more: false };
+      const s = scope(u);
+      const key = `records:${s ? s.join('=') : 'all'}:${since}:${rev}`; // rev di kunci: cache tidak pernah basi
+      const cached = await redis.get(key);
+      if (cached) return JSON.parse(cached);
+      const q = await pool.query(
+        `SELECT r.uid, r.oleh, r.status, r.rev, r.data, (p.uid IS NOT NULL) AS foto FROM records r LEFT JOIN photos p USING (uid)
+         WHERE r.rev > $1 AND r.rev <= $2 ${s ? `AND r.${s[0]} = $3` : ''} ORDER BY r.rev LIMIT ${PAGE}`,
+        s ? [since, rev, s[1]] : [since, rev]);
+      const more = q.rows.length === PAGE;
+      const out = { rows: q.rows.map(r => ({ ...r.data, uid: r.uid, oleh: r.oleh, status: r.status, hasFoto: r.foto })), rev: more ? +q.rows.at(-1).rev : rev, more };
+      await redis.set(key, JSON.stringify(out), { EX: 60 });
+      return out;
+    }],
+    ['POST', /^\/records$/, async req => {
+      const u = await auth(req);
+      need(u.peran === 'PIC', 403, 'Hanya PIC yang menginput temuan');
+      const rec = await json(req);
+      await insert({ ...rec, pic: u.nama }, { plant: u.plant, oleh: u.nama, status: 'Menunggu SPV', log: [], alasan: '' });
+      return {};
+    }],
+    ['POST', /^\/import$/, async req => {
+      need((await auth(req)).peran === 'Admin', 403, 'Khusus Admin');
+      const rec = await json(req);
+      need(STATUS.includes(rec.status), 400, 'Status tidak valid');
+      await insert(rec, { plant: text(rec.plant), oleh: text(rec.oleh || rec.pic), status: rec.status, log: Array.isArray(rec.log) ? rec.log.slice(0, 50).map(x => text(x)) : [], alasan: text(rec.alasan, 500) });
+      return {};
+    }],
+    ['POST', /^\/records\/([^/]+)\/status$/, async (req, [, uid]) => {
+      const u = await auth(req);
+      const { status, alasan } = await json(req, 2000);
+      const from = u.peran === 'SPV' ? 'Menunggu SPV' : u.peran === 'Admin' ? 'Menunggu Admin' : null;
+      need(from, 403, 'Peran ini tidak bisa memvalidasi');
+      need(status === 'Ditolak' || status === (u.peran === 'SPV' ? 'Menunggu Admin' : 'Tervalidasi'), 400, 'Status tidak valid');
+      need(status !== 'Ditolak' || String(alasan || '').trim(), 400, 'Alasan wajib diisi');
+      await write(async (c, rev) => {
+        const r = (await c.query('SELECT plant, oleh, status, data FROM records WHERE uid=$1 FOR UPDATE', [uid])).rows[0];
+        need(r && visible(u, r), 403, 'Temuan tidak ditemukan');
+        if (r.status === status) return; // kiriman ulang setelah koneksi putus
+        need(r.status === from, 409, `Temuan sudah berstatus ${r.status}`);
+        const log = [...(r.data.log || []), `${u.nama}: ${status} (${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })})`];
+        await c.query('UPDATE records SET status=$2, rev=$3, data=$4 WHERE uid=$1', [uid, status, rev, { ...r.data, log, alasan: text(alasan, 500) }]);
+      });
+      return {};
+    }],
+    ['PUT', /^\/records\/([^/]+)\/photo$/, async (req, [, uid]) => {
+      const u = await auth(req);
+      const bytes = await body(req, 500_000);
+      const mime = imageType(bytes);
+      need(mime, 415, 'Foto harus JPEG, PNG, WebP, atau AVIF');
+      await write(async (c, rev) => {
+        const r = (await c.query('SELECT oleh FROM records WHERE uid=$1', [uid])).rows[0];
+        need(r && (u.peran === 'Admin' || r.oleh === u.nama), 403, 'Tidak boleh mengubah foto ini');
+        // foto bukti tidak bisa diganti setelah tersimpan
+        await c.query('INSERT INTO photos VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [uid, mime, bytes]);
+        await c.query('UPDATE records SET rev=$2 WHERE uid=$1', [uid, rev]);
+      });
+      return {};
+    }],
+    ['GET', /^\/records\/([^/]+)\/photo$/, async (req, [, uid]) => {
+      const u = await auth(req);
+      const r = (await pool.query('SELECT r.plant, r.oleh, p.mime, p.bytes FROM records r JOIN photos p USING (uid) WHERE uid=$1', [uid])).rows[0];
+      need(r && visible(u, r), 404, 'Foto tidak ada');
+      return r;
+    }],
+  ];
+
+  const server = http.createServer(async (req, res) => {
+    const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+    if (allowOrigin) Object.assign(headers, { 'Access-Control-Allow-Origin': allowOrigin, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, PUT', Vary: 'Origin' });
+    const send = (status, data) => {
+      let out = Buffer.from(JSON.stringify(data));
+      if (out.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) { out = gzipSync(out); headers['Content-Encoding'] = 'gzip'; }
+      res.writeHead(status, { ...headers, 'Content-Type': 'application/json' }).end(out);
+    };
+    try {
+      if (req.method === 'OPTIONS') return res.writeHead(204, headers).end();
+      const url = new URL(req.url, 'http://x');
+      const path = url.pathname.replace(/^\/api(?=\/)/, '');
+      for (const [method, re, fn] of routes) {
+        const m = req.method === method && path.match(re);
+        if (!m) continue;
+        const out = await fn(req, m.map((x, i) => (i ? decodeURIComponent(x) : x)), url);
+        if (out.bytes) return res.writeHead(200, { ...headers, 'Content-Type': out.mime, 'Cache-Control': 'private, max-age=31536000, immutable' }).end(out.bytes);
+        return send(200, out);
+      }
+      send(404, { error: 'Tidak ditemukan' });
+    } catch (e) {
+      if (!e.status) console.error(e);
+      send(e.status || 500, { error: e.status ? e.message : 'Kesalahan server' });
+    }
+  });
+  return { server, pool, redis, close: async () => { server.closeAllConnections(); server.close(); await pool.end(); await redis.quit(); } };
+}

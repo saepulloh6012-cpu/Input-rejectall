@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24
+
+- Aplikasi web baru (`web/`) dengan penyimpanan IndexedDB, service worker, dan migrasi data lama.
+- API opsional (`server/`) dengan login, hak akses per peran, PostgreSQL, dan Redis.
+- Form lama: tombol "Unduh cadangan (JSON)" untuk memindahkan data.
+
 ## 2026-12-23
 
 Dashboard:
