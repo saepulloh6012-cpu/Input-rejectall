@@ -1,7 +1,7 @@
 // Aturan bisnis, disalin dari form-reject_versi_4.html. Format data sengaja sama.
 export const P = ['Plant Cibitung', 'Plant Lemah Abang'];
 export const PA = [...P, 'Plant Ngoro'];
-export const J = ['Pipa Standart', 'Pipa Project', 'Fitting', 'HDPE', 'Pipa PPR', 'Fitting PPR', 'Lite', 'Lok', 'Safe', 'Explas', 'Jacking'];
+export const J = ['Pipa Standart', 'Pipa Retail', 'Pipa Project', 'Fitting', 'HDPE', 'Pipa PPR', 'Fitting PPR', 'Lite', 'Lok', 'Safe', 'Explas', 'Jacking'];
 export const ROLES = ['PIC', 'SPV', 'Admin', 'Manager'] as const;
 export const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak'] as const;
 export const K = ['tgl', 'asal', 'plant', 'pic', 'jenis', 'scan', 'boxid', 'artikel', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna', 'asalplant', 'nosj', 'tglkirim', 'tglsampai'] as const;
@@ -32,7 +32,7 @@ export const users = (m: Master): User[] => lines(m.users).map(l => { const [nam
 export function nilai(m: Master, f: Pick<Form, 'plant' | 'jenis' | 'item' | 'qty'>) {
   const x = items(m, f.plant, f.jenis).find(a => a[1] === f.item) || [];
   const q = Math.max(0, +f.qty);
-  const fmtN = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 4 });
+  const fmtN = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 6 });
   const h = x[3] ? +(/^\d{1,3}(\.\d{3})+$/.test(x[3]) ? x[3].replace(/\./g, '') : x[3]) : NaN;
   const b = x[4] ? +x[4].replace(',', '.') : NaN;
   return { harga: h >= 0 ? fmtN(h) : '', total: h >= 0 ? fmtN(h * q) : '', tonase: b >= 0 ? fmtN(b * q / 1000) : '' };
@@ -41,8 +41,29 @@ export const num = (v: unknown) => +String(v || 0).replace(/\./g, '').replace(',
 export const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 3 });
 
 export const csvCell = (v: unknown) => '"' + String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"';
-export const toCsv = (list: Rec[]) => [[...K, 'status', 'oleh', 'alasan'].join(','),
-  ...list.map(r => [...K.map(k => r[k]), r.status, r.oleh, r.alasan || ''].map(csvCell).join(','))].join('\n');
+/* Susunan kolom mengikuti sheet rekap: nama dan urutannya jangan diubah. */
+export const SHEET = ['Timestamp', 'Week', 'Lokasi temuan', 'Asal Plant', 'Tanggal temuan', 'Nama yang menemukan', 'Jenis item', 'Uom', 'Scan', 'Box Id', 'Article', 'Nama Item', 'Berat', 'Total Berat', 'Asal reject', 'Jenis defect', 'category defect', 'Jumlah Pipa Reject', 'Asal Rak', 'Nomor Tumpak', 'Gambar Pipa Reject', 'Warna Coretan', 'Harga', 'Total Harga', 'No. SJ', 'Tgl Pengiriman', 'Tgl Sampai', 'ID_Temuan'];
+const tglSheet = (t: string) => (t ? `${t.slice(5, 7)}/${t.slice(8, 10)}/${t.slice(0, 4)}` : '');
+const angkaSheet = (n: number) => String(Math.round(n * 1000) / 1000).replace('.', ',');
+/** Minggu kalender dalam bulan, mulai hari Senin. */
+function minggu(t: string) {
+  if (!t) return '';
+  const awal = (new Date(t.slice(0, 8) + '01T00:00').getDay() + 6) % 7;
+  const n = Math.ceil((+t.slice(8, 10) + awal) / 7);
+  return `Minggu ${['Pertama', 'Kedua', 'Ketiga', 'Keempat', 'Kelima', 'Keenam'][n - 1]} (Week ${n})`;
+}
+export function barisSheet(r: Rec & { hasFoto?: boolean }): string[] {
+  const dibuat = new Date(r.id);
+  const kg = num(r.tonase) * 1000;
+  return [
+    r.id > 1e11 ? tglSheet(new Date(+dibuat - dibuat.getTimezoneOffset() * 6e4).toISOString()) : '', minggu(r.tgl), r.plant, r.asalplant, tglSheet(r.tgl), r.pic,
+    r.jenis, isBox(r.jenis || '') ? 'PCS' : 'BTG', r.scan, r.boxid || '0', r.artikel, r.item,
+    kg && +r.qty ? angkaSheet(kg / +r.qty) : '', kg ? angkaSheet(kg) : '', r.asal, r.defect, r.kategori, r.qty, r.rak, r.tumpak,
+    r.hasFoto ? 'Ada foto' : '', r.warna, r.harga ? String(num(r.harga)) : '', String(num(r.total)), r.nosj, tglSheet(r.tglkirim), tglSheet(r.tglsampai),
+    `${r.jenis}-${r.uid.replace(/-/g, '').slice(0, 8)}`,
+  ].map(v => v ?? '');
+}
+export const toCsv = (list: Rec[]) => [SHEET, ...list.map(barisSheet)].map(b => b.map(csvCell).join(',')).join('\n');
 
 export const today = () => { const n = new Date(); return new Date(+n - n.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 export const newUid = () => crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(36)).join('')}`;

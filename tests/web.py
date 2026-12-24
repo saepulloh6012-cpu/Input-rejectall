@@ -11,15 +11,25 @@ LAMA = {'id': 1, 'tgl': '2026-12-01', 'asal': 'Produksi', 'plant': 'Plant Cibitu
         'foto64': 'data:image/png;base64,' + base64.b64encode(PNG).decode()}
 
 
+def bagian(pg, judul):
+    tombol = pg.locator(f'#p0 [data-s="{judul}"] > h2 button')
+    if tombol.get_attribute('aria-expanded') != 'true':
+        tombol.click()
+
+
 def isi(pg):
+    bagian(pg, 'Informasi temuan')
     pg.locator('#v-asal button', has_text='Produksi').click()
+    bagian(pg, 'Item')
     pg.locator('#v-jenis button').click()
     pg.locator('#opts label', has_text='Pipa Standart').click()
     pg.locator('#v-item button').click()
     pg.locator('#opts label').first.click()
+    bagian(pg, 'Defect')
     pg.locator('#v-defect button').first.click()
     pg.locator('#v-kategori button').click()
     pg.locator('#opts label').first.click()
+    bagian(pg, 'Lokasi dan penanda')
     pg.locator('#v-warna button').click()
     pg.locator('#opts label').first.click()
 
@@ -80,11 +90,13 @@ with sync_playwright() as p:
     pg.click('.save')
     expect(pg.locator('#msg')).to_contain_text('Lengkapi')
     isi(pg)
+    bagian(pg, 'Defect')
     pg.fill('#qty', '1.5')
     pg.click('.save')
     expect(pg.locator('#msg')).to_contain_text('Qty')
     pg.fill('#qty', '2')
     pg.set_input_files('#foto', files=[{'name': 'a.png', 'mimeType': 'image/png', 'buffer': PNG}])
+    bagian(pg, 'Informasi temuan')
     expect(pg.locator('#prev')).to_be_visible()
     expect(pg.locator('#total')).to_have_value('200.000')
     pg.click('.save')

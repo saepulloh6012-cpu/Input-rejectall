@@ -43,6 +43,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   const [msg, setMsg] = useState('');
   const [yakin, setYakin] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
+  const [buka, setBuka] = useState<string | null>('Informasi temuan'); // satu bagian terbuka
 
   const set = (p: Partial<Form>) => setRaw(r => ({ ...derive(master, user, r), ...p }));
   useEffect(() => () => { if (foto) URL.revokeObjectURL(foto.url); }, [foto]);
@@ -70,7 +71,16 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   ];
   const sisa = wajib.filter(w => !w[2]);
   const lengkap = (...k: string[]) => wajib.filter(w => k.includes(w[0])).every(w => w[2]);
-  const jumpTo = (k: string) => { const t = document.getElementById('v-' + k); t?.scrollIntoView({ block: 'center' }); t?.querySelector<HTMLElement>('input,button')?.focus({ preventScroll: true }); };
+  const jumpTo = (k: string) => {
+    const t = document.getElementById('v-' + k);
+    const bagian = t?.closest('section')?.dataset.s;
+    if (bagian) setBuka(bagian);
+    setTimeout(() => { t?.scrollIntoView({ block: 'center' }); t?.querySelector<HTMLElement>('input,button')?.focus({ preventScroll: true }); }, 280);
+  };
+  const tampilkan = (judul: string | null) => {
+    setBuka(judul);
+    if (judul) setTimeout(() => document.querySelector(`#p0 [data-s="${judul}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 280);
+  };
   const err = (k: string) => bad.includes(k) && sisa.some(w => w[0] === k) && <div className="err">ⓘ Wajib diisi</div>;
 
   function scan(value: string) {
@@ -98,7 +108,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
     finally { if (ke === fotoKe.current) setProses(false); }
   }
   function reset(all: boolean) {
-    fotoKe.current++; setFoto(null); setProses(false); setBad([]); setMsg('');
+    fotoKe.current++; setFoto(null); setProses(false); setBad([]); setMsg(''); setBuka('Informasi temuan');
     setRaw(all ? r => ({ ...kosong(), tgl: r.tgl }) : r => ({ ...derive(master, user, r), scan: '', boxid: '', artikel: '', item: '', defect: [], kategori: '', rak: '', tumpak: '', qty: '1', nosj: '', tglkirim: '', tglsampai: '' }));
   }
   async function simpan(e: FormEvent) {
@@ -147,7 +157,32 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   const input = (k: 'tumpak' | 'nosj' | 'tglkirim' | 'tglsampai', label: string, type = 'text') => (
     <><label htmlFor={k}>{label}</label><input id={k} type={type} autoComplete="off" value={f[k]} onChange={e => set({ [k]: e.target.value })} /></>
   );
-  const sec = (judul: string, done: boolean, children: ReactNode) => <section className={'blk' + (done ? ' done' : '')}><h2 className="sec">{judul}</h2>{children}</section>;
+  const ringkas: Record<string, string[]> = {
+    'Informasi temuan': [f.asal, f.plant, f.pic],
+    Item: [f.jenis, f.item],
+    Defect: [f.defect.join(', '), f.kategori, f.defect.length ? f.qty + ' pcs' : ''],
+    'Nilai dan tonase': [f.total && 'Rp ' + f.total, f.tonase && f.tonase + ' ton'],
+    'Lokasi dan penanda': [f.warna, f.rak, f.tumpak],
+  };
+  const sec = (judul: string, done: boolean, children: ReactNode) => {
+    const on = buka === judul;
+    return (
+      <section className={'blk lipat' + (done ? ' done' : '') + (on ? ' buka' : '')} data-s={judul}>
+        <h2 className="sec">
+          <button type="button" aria-expanded={on} onClick={() => tampilkan(on ? null : judul)}>
+            <span>{judul}<small>{ringkas[judul].filter(Boolean).join(', ') || 'Ketuk untuk mengisi'}</small></span>
+            {done && <em>Lengkap</em>}
+          </button>
+        </h2>
+        <div className="isi" inert={!on}>
+          <div>
+            {children}
+            <button type="button" className="lanjut" onClick={e => tampilkan(e.currentTarget.closest('section')?.nextElementSibling?.getAttribute('data-s') ?? null)}>Lanjut</button>
+          </div>
+        </div>
+      </section>
+    );
+  };
 
   return (
     <form id="p0" noValidate hidden={hidden} onSubmit={simpan}>

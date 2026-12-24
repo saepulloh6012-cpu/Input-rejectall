@@ -1,5 +1,9 @@
 # Changelog
 
+- 2026-12-24: Tabel dan CSV mengikuti 28 kolom sheet rekap; tombol Unduh CSV; jenis Pipa Retail; tonase disimpan sampai gram.
+
+- 2026-12-24: Form input dilipat per bagian: satu terbuka, lainnya menampilkan ringkasan; tombol Lanjut.
+
 - 2026-12-24: Halaman Data siap untuk ribuan temuan: halaman 25/50/100, saring periode dan plant, urutkan kolom, ringkasan total.
 
 - 2026-12-24: Animasi dan micro-interaction yang konsisten di aplikasi dan Dashboard; dimatikan bila perangkat meminta gerak minimal.

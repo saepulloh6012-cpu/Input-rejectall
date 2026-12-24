@@ -1,6 +1,6 @@
 import { Fragment, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { db, getPhoto, restore, type LocalRec } from '../db';
-import { fmt, isBox, num, STATUS, toCsv, type Status, type User } from '../domain';
+import { barisSheet, fmt, isBox, num, SHEET, STATUS, toCsv, type Status, type User } from '../domain';
 import { api, enqueue, ONLINE_MODE } from '../sync';
 import { hapusDummy, isDummy, isiDummy } from '../dummy';
 
@@ -107,6 +107,11 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
       <details id="ekspor" onToggle={e => setCsv(e.currentTarget.open)}>
         <summary>Ekspor CSV</summary>
         <textarea id="csv" rows={6} readOnly aria-label="Data CSV" value={csvText} />
+        <button type="button" onClick={() => {
+          const url = URL.createObjectURL(new Blob(['\ufeff' + csvText], { type: 'text/csv' }));
+          Object.assign(document.createElement('a'), { href: url, download: 'temuan-reject.csv' }).click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }}>Unduh CSV</button>
         <button className="go" onClick={async () => {
           try { await navigator.clipboard.writeText(csvText); setCm('CSV disalin.'); }
           catch { (document.getElementById('csv') as HTMLTextAreaElement).select(); setCm('Tekan lama pada teks, lalu pilih Salin.'); }
@@ -138,22 +143,25 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   );
 }
 
-const KOLOM: [string, keyof LocalRec][] = [['Item', 'item'], ['Tanggal', 'tgl'], ['Plant', 'plant'], ['Asal reject', 'asal'], ['Defect', 'defect'], ['Kategori', 'kategori'], ['Qty', 'qty'], ['Nilai (Rp)', 'total'], ['Tonase', 'tonase'], ['PIC', 'pic'], ['Status', 'status']];
+const BISA_URUT: Record<string, keyof LocalRec> = { 'Lokasi temuan': 'plant', 'Asal Plant': 'asalplant', 'Tanggal temuan': 'tgl', 'Nama yang menemukan': 'pic', 'Jenis item': 'jenis', 'Nama Item': 'item', 'Total Berat': 'tonase', 'Asal reject': 'asal', 'Jenis defect': 'defect', 'category defect': 'kategori', 'Jumlah Pipa Reject': 'qty', 'Total Harga': 'total' };
 const tanggal = (t: string) => (t ? new Date(t + 'T00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Tanpa tanggal');
 function Tabel({ rows, urut, onUrut }: { rows: LocalRec[]; urut: Urut; onUrut: (k: keyof LocalRec) => void }) {
   return (
     <div className="tbl" tabIndex={0} role="region" aria-label="Tabel temuan">
       <table>
-        <thead><tr>{KOLOM.map(([l, k]) => (
-          <th key={k} aria-sort={urut.k === k ? (urut.arah === 1 ? 'ascending' : 'descending') : 'none'}>
-            <button type="button" onClick={() => onUrut(k)}>{l}{urut.k === k ? (urut.arah === 1 ? ' ↑' : ' ↓') : ''}</button>
-          </th>
-        ))}</tr></thead>
+        <thead><tr>{[...SHEET, 'Status'].map(l => {
+          const k = l === 'Status' ? 'status' : BISA_URUT[l];
+          const aktif = !!k && urut.k === k;
+          return (
+            <th key={l} aria-sort={aktif ? (urut.arah === 1 ? 'ascending' : 'descending') : undefined}>
+              <button type="button" disabled={!k} onClick={() => onUrut(k)}>{l}{aktif ? (urut.arah === 1 ? ' ↑' : ' ↓') : ''}</button>
+            </th>
+          );
+        })}</tr></thead>
         <tbody>
           {rows.map(r => (
             <tr key={r.uid}>
-              <th scope="row">{r.item}</th><td>{r.tgl}</td><td>{r.plant}</td><td>{r.asal}</td><td>{r.defect}</td><td>{r.kategori}</td>
-              <td className="n">{r.qty}</td><td className="n">{r.total || '0'}</td><td className="n">{r.tonase || '0'}</td><td>{r.oleh || r.pic}</td>
+              {barisSheet(r).map((v, i) => <td key={i}>{v}</td>)}
               <td><span className={'badge s' + r.status.replace(/ /g, '')}>{r.status}</span></td>
             </tr>
           ))}
