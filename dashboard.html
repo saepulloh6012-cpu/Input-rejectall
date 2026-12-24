@@ -787,13 +787,13 @@ var METRICS = {
 };
 function M(){
   var m = METRICS[METRIC];
-  if (METRIC === 'qty') m.unit = satuanProduk() === 'BOX' ? 'box' : 'btg';
+  if (METRIC === 'qty') m.unit = satuanProduk() === 'BX' ? 'BX' : 'btg';
   return m;
 }
 
 /** Satuan untuk kelompok produk yang sedang dilihat. */
 /** Satuan singkat untuk angka: btg atau box. */
-function sat(){ return satuanProduk() === 'BOX' ? 'box' : 'btg'; }
+function sat(){ return satuanProduk() === 'BX' ? 'BX' : 'btg'; }
 
 function satuanProduk(){
   var r = (RAW && RAW.rows || []).find(function (x){ return x.kel === PRODUK && x.uom; });
@@ -991,18 +991,23 @@ function dataAplikasi(){
   });
 }
 
+/** Minggu dalam bulan, Senin sampai Sabtu (sama dengan aplikasi). Bulan mulai dari 1. */
+function mingguKe(thn, bln, tgl){
+  return Math.max(1, Math.ceil((tgl + new Date(thn, bln - 1, 1).getDay() - 1) / 7));
+}
+
 function susunData(records){
   function angka(v){ return +String(v || 0).replace(/\./g, '').replace(',', '.') || 0; }
   var rows = records.filter(function (r){ return r.status !== 'Ditolak'; }).map(function (r){
     var p = String(r.tgl || '').split('-'), box = String(r.jenis || '').indexOf('Fitting') === 0;
     var defect = String(r.defect || '');
     return {
-      kel: box ? 'Fitting' : 'Pipa', uom: box ? 'BOX' : 'BTG',
+      kel: box ? 'Fitting' : 'Pipa', uom: box ? 'BX' : 'BTG',
       plant: r.plant, pAsal: r.asalplant || '(kosong)', sj: r.nosj || '',
       hari: (r.tglkirim && r.tglsampai) ? Math.round((new Date(r.tglsampai) - new Date(r.tglkirim)) / 864e5) : null,
       kirim: r.tglkirim || '', sampai: r.tglsampai || '',
       tgl: r.tgl, thn: +p[0] || 0, bln: +p[1] || 0,
-      week: p[2] ? 'Week ' + Math.min(5, Math.ceil(+p[2] / 7)) : '',
+      week: p[2] ? 'Week ' + mingguKe(+p[0], +p[1], +p[2]) : '',
       area: '', asal: r.asal, kat: r.kategori, defect: defect,
       defectList: defect ? defect.split(', ') : [],
       warna: r.warna, pic: r.pic, item: r.item, art: r.artikel || '',
@@ -1048,14 +1053,14 @@ function dataContoh(){
         var lamaJalan = 1 + Math.floor(acak() * 4);
         var fit = acak() < 0.3;                 // sekitar 30% baris fitting
         rows.push({
-          kel: fit ? 'Fitting' : 'Pipa', uom: fit ? 'BOX' : 'BTG',
+          kel: fit ? 'Fitting' : 'Pipa', uom: fit ? 'BX' : 'BTG',
           plant:plantIni,
           pAsal: asalR === 'Antar Site' ? plantLain : '(kosong)',
           sj: asalR === 'Antar Site' ? ('SJ-' + (1000 + Math.floor(acak() * 900))) : '',
           hari: asalR === 'Antar Site' ? lamaJalan : null,
           kirim:'', sampai:'',
           tgl:y + '-' + ('0'+b).slice(-2) + '-' + ('0'+d).slice(-2), thn:y, bln:b,
-          week:'Week ' + Math.min(5, Math.ceil(d / 7)),
+          week:'Week ' + mingguKe(y, b, d),
           area:pilih(area), asal:asalR, kat:pilih(kat), defect:pilih(defek),
           warna:pilih(warna), pic:pilih(pic), item:it[0], art:'1017201',
           grup:pilih(grup), kelas:pilih(['A','B','C']), jenis:'AW',
@@ -2537,7 +2542,7 @@ function isiTabel(){
   KOLOM.forEach(function(c){
     var angka = ['qty','kg','rp'].indexOf(c[0]) >= 0;
     h += '<th class="' + (angka ? 'is-num' : '') + '" onclick="urutkan(&quot;' + c[0] + '&quot;)">'
-      +  (c[0] === 'qty' ? (sat() === 'box' ? 'Box' : 'Btg') : c[1]) + (SORT.key === c[0] ? (SORT.dir === -1 ? ' &#8595;' : ' &#8593;') : '') + '</th>';
+      +  (c[0] === 'qty' ? (sat() === 'BX' ? 'BX' : 'Btg') : c[1]) + (SORT.key === c[0] ? (SORT.dir === -1 ? ' &#8595;' : ' &#8593;') : '') + '</th>';
   });
   h += '<th>Status</th></tr></thead><tbody>';
   tampil.forEach(function(r){
