@@ -226,3 +226,20 @@ dialog{border-radius:24px 24px 0 0}
   dialog{border-radius:18px}
   .mode{margin:0}
 }
+/* ===== Data dalam jumlah besar ===== */
+.saring{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.saring select{min-height:44px;font-size:14px;padding:8px 10px}.saring select:last-child:nth-child(odd){grid-column:1/-1}
+.ringkas{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:1px;margin:10px 0 0;background:var(--hair);border:1px solid var(--hair);border-radius:14px;overflow:hidden}
+.ringkas div{background:#fff;padding:10px 12px;min-width:0}.ringkas dt{font-size:11.5px;color:var(--mut)}.ringkas dd{margin:2px 0 0;font-size:15px;font-weight:700;overflow-wrap:anywhere}
+#list{scroll-margin-top:80px}.tgl{margin:18px 2px 0;font-size:13px;font-weight:700;color:var(--mut)}
+.hal{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin-top:14px;font-size:13px;text-align:center;}
+.hal button{min-height:44px;font-size:14px;color:var(--fg);border:1px solid var(--line);background:#fff;border-radius:12px}.hal button:disabled{opacity:.4}
+.hal select{grid-column:1/-1;justify-self:center;width:auto;min-height:44px;font-size:13px}
+.tbl thead th{padding:0}.tbl thead button{width:100%;min-height:42px;border:0;background:none;border-radius:0;padding:0 12px;text-align:left;font:inherit;color:inherit}
+.tbl tbody tr:nth-child(even)>*{background:#fafbfb}.tbl tbody tr:hover>*{background:#f0f4f3}
+@media(min-width:900px){
+  .saring{display:flex;max-width:none}.saring select{width:auto;min-width:180px}
+  .ringkas{max-width:640px}
+  #list>.tgl,#list>.hal{grid-column:1/-1}#list>.tgl{margin:8px 2px -4px}
+  .hal{display:flex;justify-content:flex-end;margin:0;}.hal button{padding:0 16px;min-height:40px}
+  .tbl{max-height:calc(100dvh - 190px)}
+}
