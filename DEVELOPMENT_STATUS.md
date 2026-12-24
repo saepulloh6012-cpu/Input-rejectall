@@ -1,6 +1,6 @@
 # Status pengembangan
 
-## Keterbatasan yang diketahui
+## Keterbatasan versi lama (`form-reject_versi_4.html`)
 
 - Peran hanya dipilih dari dropdown. Ini bukan kontrol akses: siapa pun bisa memilih Admin.
 - Data hanya ada di satu perangkat; validasi SPV/Admin tidak bisa dilakukan dari HP lain.
@@ -10,7 +10,7 @@
 
 ## Langkah berikutnya yang disarankan
 
-Backend Supabase (Auth, PostgreSQL dengan RLS, Storage untuk foto).
+Deploy versi `web/` beserta `server/` (lihat [DEPLOY.md](DEPLOY.md)).
 
 ## Status aplikasi web
 
