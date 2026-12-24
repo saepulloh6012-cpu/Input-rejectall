@@ -90,8 +90,8 @@ input[readonly]{border-style:dashed}
 #jump b{color:var(--head);white-space:nowrap}
 .bar .save,.go,.act .ok{min-height:52px}
 nav{box-shadow:0 -1px 0 var(--line);border:0}nav button{font-size:12px}
-#toast{top:calc(env(safe-area-inset-top,0px) + 76px);bottom:auto;background:#0d3b32;font-weight:500;animation:in .2s ease-out}
-@keyframes in{from{opacity:0;transform:translateY(-8px)}}
+#toast{top:calc(env(safe-area-inset-top,0px) + 76px);bottom:auto;background:#0d3b32;font-weight:500;}
+
 dialog{box-shadow:0 -8px 30px #0003}dialog h3::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--line);margin:-6px auto 14px}
 /* data */
 #q{border-radius:26px;padding-left:18px}
@@ -131,7 +131,7 @@ label,.lb,.card p{color:#424242}.fld .ph{color:#757575}
 /* ===== Rapikan gaya (panduan unslop, Damir Sokolovsky, CC BY 4.0) ===== */
 .sec i{display:none}.blk.done .sec::after{content:"Lengkap";margin-left:auto;font-size:12px;font-weight:500;color:var(--mut)}
 h1,h3,.sec,.hd b,#sum,#jump b,.qty input,.nums b,.kpi b,.stat b,.badge,.bar .save,.go,.act .ok,.empty button,nav button.on,.seg button.on,.pick button.on,#opts label:has(:checked),.auto input[readonly]{font-weight:600}
-h1,.sec{letter-spacing:0}button:active{transform:scale(.99)}
+h1,.sec{letter-spacing:0}
 .bar,.blk .auto{backdrop-filter:none}label,.lb{margin:16px 0 8px}.seg,.pick,.row,.qty{gap:8px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* ===== React ===== */

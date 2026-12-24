@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-24: Animasi dan micro-interaction yang konsisten di aplikasi dan Dashboard; dimatikan bila perangkat meminta gerak minimal.
+
 - 2026-12-24: Tema baru yang lebih elegan: huruf Plus Jakarta Sans (tersimpan di aplikasi, jalan offline), menu samping gelap, kartu dan tombol lebih halus.
 
 - 2026-12-24: Admin dan SPV bisa melihat temuan dalam bentuk tabel; SPV mendapat Dashboard khusus plant-nya.

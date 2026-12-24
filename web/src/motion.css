@@ -1,0 +1,28 @@
+/* Sistem gerak: ease-out 200-300 ms, stagger 50 ms, tekan 0.96 dengan pegas. */
+:root{--out:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.56,.64,1);--t1:200ms;--t2:260ms}
+button,summary,.cam,.seg button,.pick button{transition:scale 300ms var(--spring),background-color var(--t1) var(--out),border-color var(--t1) var(--out),color var(--t1) var(--out),box-shadow var(--t1) var(--out),filter var(--t1) var(--out)}
+button:not(:disabled):active,summary:active,.cam:active,#opts label:active{scale:.96;transform:none;transition-duration:200ms}
+input,textarea,select{transition:border-color var(--t1) var(--out),box-shadow var(--t1) var(--out)}
+nav svg{transition:background-color var(--t1) var(--out),color var(--t1) var(--out),scale 300ms var(--spring)}nav button.on svg{scale:1.05}
+.sw input{transition:background-position var(--t2) var(--out),background-color var(--t2) var(--out)}
+.prog progress::-webkit-progress-value{transition:width var(--t2) var(--out)}
+
+/* fill "backwards": setelah selesai tidak ada transform tersisa yang mengganggu elemen fixed/sticky */
+@keyframes naik{from{opacity:0;translate:0 8px}}
+@keyframes pudar{from{opacity:0}}
+@keyframes muncul{from{opacity:0;scale:.9}}
+.blk,#list>.card,#list>.empty,.tbl tbody tr,#mf>.card,#mf .card>.tr,.stat>div,.login>*,#opts label,nav button,.chips button,.sync,#p1 details[open]>:not(summary),.card details[open]>:not(summary){animation:naik var(--t2) var(--out) backwards}
+.tbl,#prev,.thumb,.err,#msg{animation:pudar var(--t1) var(--out) backwards}
+:is(.blk,#list>.card,.tbl tbody tr,#mf .card>.tr,.stat>div,#opts label,nav button,.chips button,.login>*){animation-delay:calc(var(--i,0) * 50ms)}
+/* urutan dibatasi 6 langkah supaya daftar panjang tidak terasa lambat */
+:is(.blk,.tbl tbody tr,#mf .card>.tr,.stat>div,#opts label,nav button,.chips button,.login>*):nth-child(2){--i:1}
+:is(.blk,.tbl tbody tr,#mf .card>.tr,.stat>div,#opts label,nav button,.chips button,.login>*):nth-child(3){--i:2}
+:is(.blk,.tbl tbody tr,#mf .card>.tr,.stat>div,#opts label,nav button,.chips button,.login>*):nth-child(4){--i:3}
+:is(.blk,.tbl tbody tr,#mf .card>.tr,.stat>div,#opts label,nav button,.chips button,.login>*):nth-child(5){--i:4}
+:is(.blk,.tbl tbody tr,#mf .card>.tr,.stat>div,#opts label,nav button,.chips button,.login>*):nth-child(n+6){--i:5}
+#list>.card:nth-of-type(2){--i:1}#list>.card:nth-of-type(3){--i:2}#list>.card:nth-of-type(4){--i:3}#list>.card:nth-of-type(5){--i:4}#list>.card:nth-of-type(n+6){--i:5}
+/* menu pilihan tumbuh dari tombol yang ditekan (transform-origin diisi motion.ts) */
+dialog[open]{animation:muncul var(--t2) var(--out)}
+dialog[open]::backdrop{animation:pudar var(--t1) var(--out)}
+#toast{animation:naik var(--t2) var(--out)}
+@media(prefers-reduced-motion:reduce){*,*::before,::backdrop{animation:none!important;transition:none!important}button:active{scale:1}}

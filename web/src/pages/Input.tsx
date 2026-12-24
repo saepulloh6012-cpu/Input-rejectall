@@ -3,6 +3,7 @@ import { db, type LocalRec } from '../db';
 import { asalList, defs, isBox, items, J, kategoriList, lines, newUid, nilai, P, PA, qtyOk, tanpaLok, today, type Form, type Master, type User } from '../domain';
 import { compress } from '../image';
 import { enqueue } from '../sync';
+import { dariTombol } from '../motion';
 
 const kosong = (): Form => ({ tgl: today(), asal: '', plant: '', pic: '', jenis: '', scan: '', boxid: '', artikel: '', item: '', defect: [], kategori: '', qty: '1', harga: '', total: '', tonase: '', rak: '', tumpak: '', warna: '', asalplant: '', nosj: '', tglkirim: '', tglsampai: '' });
 const only = (a: string[]) => (a.length === 1 ? a[0] : '');
@@ -236,7 +237,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
 function Picker({ title, list, value, empty, clearable, onPick, onClose }: { title: string; list: string[]; value: string; empty: string; clearable: boolean; onPick: (v: string) => void; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [q, setQ] = useState('');
-  useEffect(() => { if (!ref.current?.open) ref.current?.showModal(); }, []);
+  useEffect(() => { if (ref.current && !ref.current.open) { ref.current.showModal(); dariTombol(ref.current); } }, []);
   return (
     <dialog ref={ref} id="dlg" onClose={onClose}>
       <h3>{title}</h3>

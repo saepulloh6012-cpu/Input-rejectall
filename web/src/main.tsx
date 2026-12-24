@@ -6,6 +6,7 @@ import App from './App';
 import { migrate } from './db';
 import '@fontsource-variable/plus-jakarta-sans';
 import './styles.css';
+import './motion.css';
 
 // Data dibaca dari IndexedDB, jadi query harus jalan juga saat offline
 const client = new QueryClient({ defaultOptions: { queries: { networkMode: 'always', staleTime: Infinity, retry: false }, mutations: { networkMode: 'always' } } });
