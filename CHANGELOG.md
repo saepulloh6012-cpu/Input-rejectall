@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-24: Item, sub kategori, berat, jenis defect, dan kategori diambil dari sheet Master (tanpa harga).
+
 - 2026-12-24: Data contoh mengisi semua kolom sheet; bisa 150, 1.000, atau 5.000 baris.
 
 - 2026-12-24: Tabel desktop seperti lembar kerja: nomor baris, filter per kolom, baris total, kolom item tetap terlihat, layar penuh.

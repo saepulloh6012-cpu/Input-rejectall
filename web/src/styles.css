@@ -287,3 +287,4 @@ section.lipat:last-of-type .lanjut{visibility:hidden;height:0;min-height:0;margi
   .lembar .tbl{max-height:calc(100dvh - 190px)}
   .lembar .tbl tbody .nama,.lembar .tbl tfoot .nama,.lembar .tbl thead .nama{position:sticky;left:48px;z-index:1;box-shadow:1px 0 0 #b9c4c1}
 }
+.caridefect{margin-bottom:8px}

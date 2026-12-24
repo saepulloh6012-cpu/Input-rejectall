@@ -81,7 +81,7 @@ export default function Setting({ master, user, onSaved, setPassword }: Props) {
         {tab === 2 && <Tabel key={key} judul="Warna coretan" info={`Standar coretan ${plant}.`} cols={[{ t: 'Warna' }]} value={d.warna} onChange={v => cfg({ warna: v })} />}
         {tab === 3 && <Tabel key={key} judul="Master item" info={`Item, article number, harga, dan berat di ${plant}.`} cols={[{ t: 'Jenis', o: J }, { t: 'Nama item' }, { t: 'Article number' }, { t: 'Harga (Rp)', num: true }, { t: 'Berat (kg)', num: true }]} value={d.item} onChange={v => cfg({ item: v })} />}
         {tab === 4 && <>
-          <Tabel key="defect" judul="Jenis defect" info="Berlaku untuk semua plant, sesuai asal reject." cols={[{ t: 'Asal reject' }, { t: 'Jenis defect' }]} value={m.defect} onChange={v => touch({ ...m, defect: v })} />
+          <Tabel key="defect" judul="Jenis defect" info="Berlaku untuk semua plant, sesuai asal reject." cols={[{ t: 'Asal reject' }, { t: 'Jenis defect' }, { t: 'Jenis fisik', o: ['Semua', 'Pipa', 'Fitting'] }]} value={m.defect} onChange={v => touch({ ...m, defect: v })} />
           <Tabel key="kategori" judul="Category defect" info="Pilih jenis item untuk tiap category. Semua = muncul di semua jenis." cols={[{ t: 'Category' }, { t: 'Berlaku untuk', o: ['Semua', ...J] }]} value={m.kategori || ''} onChange={v => touch({ ...m, kategori: v })} />
         </>}
         {tab === 5 && <>

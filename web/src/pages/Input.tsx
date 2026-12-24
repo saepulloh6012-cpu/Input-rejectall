@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { db, type LocalRec } from '../db';
-import { asalList, defs, isBox, items, J, kategoriList, lines, newUid, nilai, P, PA, qtyOk, tanpaLok, today, uom, type Form, type Master, type User } from '../domain';
+import { defectUntuk, asalList, isBox, items, J, kategoriList, lines, newUid, nilai, P, PA, qtyOk, tanpaLok, today, uom, type Form, type Master, type User } from '../domain';
 import { compress } from '../image';
 import { enqueue } from '../sync';
 import { dariTombol } from '../motion';
@@ -22,7 +22,8 @@ function derive(m: Master, user: User, f: Form): Form {
   n.item = keep(n.item, items(m, n.plant, n.jenis).map(x => x[1]));
   const kat = kategoriList(m, n.asal, n.jenis);
   n.kategori = n.asal === 'Antar Site' ? kat[0] : keep(n.kategori, kat);
-  n.defect = n.defect.filter(d => defs(m).some(x => x[0] === n.asal && x[1] === d));
+  const boleh = defectUntuk(m, n.asal, n.jenis, n.item);
+  n.defect = n.defect.filter(d => boleh.includes(d));
   n.warna = keep(n.warna, lines(cfg?.warna));
   n.rak = keep(n.rak, lines(cfg?.rak));
   if (tanpaLok(n)) n.rak = n.tumpak = n.warna = '';
@@ -43,6 +44,8 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   const [msg, setMsg] = useState('');
   const [yakin, setYakin] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
+  const [subPilih, setSub] = useState('');
+  const [cariDefect, setCariDefect] = useState('');
   const [buka, setBuka] = useState<string | null>('Informasi temuan'); // satu bagian terbuka
 
   const set = (p: Partial<Form>) => setRaw(r => ({ ...derive(master, user, r), ...p }));
@@ -52,16 +55,21 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   const ant = f.asal === 'Antar Site';
   const box = isBox(f.jenis);
   const cfg = master.plant[f.plant];
+  const barang = items(master, f.plant, f.jenis);
+  const subs = [...new Set(barang.map(x => x[5]).filter(Boolean))];
+  const subAktif = subs.includes(subPilih) ? subPilih : subs.length === 1 ? subs[0] : '';
+  const semuaDefect = f.asal ? defectUntuk(master, f.asal, f.jenis, f.item) : [];
   const opsi: Record<string, { label: string; list: string[] }> = {
     asalplant: { label: 'Asal plant', list: PA.filter(x => x !== f.plant) },
     plant: { label: ant ? 'Plant penerima' : 'Asal plant', list: P },
-    jenis: { label: 'Jenis item', list: cfg ? cfg.jenis || J : [] },
-    item: { label: 'Nama item', list: items(master, f.plant, f.jenis).map(x => x[1]) },
+    jenis: { label: 'Jenis item', list: cfg ? (cfg.jenis || J).filter(j => items(master, f.plant, j).length) : [] },
+    sub: { label: 'Sub kategori', list: subs },
+    item: { label: 'Nama item', list: barang.filter(x => !subAktif || x[5] === subAktif).map(x => x[1]) },
     kategori: { label: 'Kategori defect', list: kategoriList(master, f.asal, f.jenis) },
     rak: { label: 'Asal rak', list: lines(cfg?.rak) },
     warna: { label: 'Warna coretan', list: lines(cfg?.warna) },
   };
-  const change = (k: string, v: string) => set({ [k]: v, ...((k === 'plant' || k === 'jenis') && { scan: '', boxid: '', artikel: '' }) });
+  const change = (k: string, v: string) => k === 'sub' ? (setSub(v), set({ item: '' })) : set({ [k]: v, ...((k === 'plant' || k === 'jenis') && { scan: '', boxid: '', artikel: '' }) });
 
   const wajib: [string, string, boolean][] = [
     ['tgl', 'Tanggal', !!f.tgl], ['asal', 'Asal reject', !!f.asal], ...(ant ? [['asalplant', 'Asal plant', !!f.asalplant] as [string, string, boolean]] : []),
@@ -131,7 +139,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   }
 
   const fld = (k: string, req = true) => {
-    const v = f[k as 'plant'];
+    const v = k === 'sub' ? subAktif : f[k as 'plant'];
     const locked = k === 'plant' && user.peran === 'PIC';
     return (
       <>
@@ -205,6 +213,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
       </>)}
       {sec('Item', lengkap('jenis', 'item'), <>
         {fld('jenis')}
+        {subs.length > 0 && fld('sub', false)}
         {box && <div id="scanbox">
           <label htmlFor="scan">Scan barcode</label>
           <div className="row">
@@ -225,7 +234,8 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
       </>)}
       {sec('Defect', lengkap('defect', 'kategori', 'qty'), <>
         <span className="lb req">Jenis defect</span>
-        {seg('defect', defs(master).filter(x => x[0] === f.asal).map(x => x[1]), 'pick', o => f.defect.includes(o),
+        {semuaDefect.length > 12 && <input className="caridefect" aria-label="Cari jenis defect" placeholder={`Cari dari ${semuaDefect.length} jenis defect`} value={cariDefect} onChange={e => setCariDefect(e.target.value)} onKeyDown={e => e.key === 'Enter' && e.preventDefault()} />}
+        {seg('defect', semuaDefect.filter(x => f.defect.includes(x) || x.toLowerCase().includes(cariDefect.toLowerCase())), 'pick', o => f.defect.includes(o),
           o => set({ defect: f.defect.includes(o) ? f.defect.filter(x => x !== o) : [...f.defect, o] }), 'Pilih asal reject dulu.')}
         {fld('kategori')}
         <label htmlFor="qty" className="req">Qty reject</label>
@@ -262,7 +272,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
         <button type="button" id="cancel" onClick={() => { if (yakin) { setYakin(false); reset(true); } else setYakin(true); }}>{yakin ? 'Ketuk lagi' : 'Batal'}</button>
         <button className="save">Simpan temuan</button>
       </div>
-      {pick && <Picker title={opsi[pick].label} list={opsi[pick].list} value={f[pick as 'plant']} clearable={pick !== 'kategori'}
+      {pick && <Picker title={opsi[pick].label} list={opsi[pick].list} value={pick === 'sub' ? subAktif : f[pick as 'plant']} clearable={pick !== 'kategori'}
         empty={pick === 'rak' ? 'Belum ada rak untuk plant ini. Admin bisa menambahkan di Setting, tab Rak.' : 'Belum ada pilihan. Isi field sebelumnya dulu.'}
         onPick={v => { change(pick, v); setPick(null); }} onClose={() => setPick(null)} />}
     </form>
@@ -278,9 +288,10 @@ function Picker({ title, list, value, empty, clearable, onPick, onClose }: { tit
       <h3>{title}</h3>
       {list.length > 7 && <div className="s"><input placeholder="Cari" aria-label="Cari" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && e.preventDefault()} /></div>}
       <div id="opts">
-        {list.filter(v => v.toLowerCase().includes(q.toLowerCase())).map(v =>
+        {list.filter(v => v.toLowerCase().includes(q.toLowerCase())).slice(0, 100).map(v =>
           <label key={v}><input type="radio" name="o" checked={v === value} onChange={() => onPick(v)} onClick={() => v === value && onPick(v)} />{v}</label>)}
         {!list.length && empty}
+        {list.filter(v => v.toLowerCase().includes(q.toLowerCase())).length > 100 && <p>Menampilkan 100 pertama. Ketik di Cari untuk mempersempit.</p>}
       </div>
       <div className="f">
         <button type="button" style={{ visibility: clearable ? undefined : 'hidden' }} onClick={() => onPick('')}>Kosongkan</button>

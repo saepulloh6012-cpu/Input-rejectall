@@ -1,7 +1,8 @@
+import katalog from './katalog.json';
 // Aturan bisnis, disalin dari form-reject_versi_4.html. Format data sengaja sama.
 export const P = ['Plant Cibitung', 'Plant Lemah Abang'];
 export const PA = [...P, 'Plant Ngoro'];
-export const J = ['Pipa Standart', 'Pipa Retail', 'Pipa Project', 'Fitting', 'HDPE', 'Pipa PPR', 'Fitting PPR', 'Lite', 'Lok', 'Safe', 'Explas', 'Jacking'];
+export const J = ['Pipa Retail', 'Pipa Standart', 'Pipa Project', 'Fitting', 'Fitting PPR', 'HDPE', 'Pipa PPR', 'SAFE', 'Kelox', 'PPSU', 'JACKING', 'Lite', 'Lok', 'Explas'];
 export const ROLES = ['PIC', 'SPV', 'Admin', 'Manager'] as const;
 export const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak'] as const;
 export const K = ['tgl', 'asal', 'plant', 'pic', 'jenis', 'scan', 'boxid', 'artikel', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna', 'asalplant', 'nosj', 'tglkirim', 'tglsampai'] as const;
@@ -12,7 +13,7 @@ export type Field = (typeof K)[number];
 export type Form = Record<Exclude<Field, 'defect'>, string> & { defect: string[] };
 export type Rec = Record<Field, string> & { uid: string; id: number; oleh: string; status: Status; alasan?: string; log?: string[]; hasFoto?: boolean };
 export type PlantCfg = { pic: string; warna: string; item: string; rak?: string; jenis?: string[] };
-export type Master = { plant: Record<string, PlantCfg>; defect: string; kategori?: string; users?: string; antar?: number };
+export type Master = { plant: Record<string, PlantCfg>; defect: string; kategori?: string; users?: string; antar?: number; katalog?: number };
 export type User = { nama: string; peran: Role; plant: string };
 
 export const lines = (s?: string) => (s || '').split('\n').map(x => x.trim()).filter(Boolean);
@@ -23,11 +24,27 @@ export const uom = (j: string) => (isBox(j || '') ? 'BX' : 'BTG');
 export const tanpaLok = (f: Form) => isBox(f.jenis) || f.asal === 'Antar Site';
 export const qtyOk = (v: string) => Number.isInteger(+v) && +v > 0;
 
-export const items = (m: Master, plant: string, jenis: string) => lines(m.plant[plant]?.item).map(cols).filter(x => x[0] === jenis && x[1]);
+/* Katalog dari sheet Master: [jenis, sub kategori, nama, article, berat kg, jenis fisik]. Tanpa harga. */
+const perJenis = new Map<string, string[][]>();
+for (const r of katalog.item) (perJenis.get(r[0]) ?? perJenis.set(r[0], []).get(r[0])!).push(r);
+const fisikItem = new Map(katalog.item.map(r => [r[2], r[5]]));
+/** Item satu jenis: [jenis, nama, article, harga, berat, sub]. Item buatan Admin di Setting didahulukan. */
+export function items(m: Master, plant: string, jenis: string) {
+  const sendiri = lines(m.plant[plant]?.item).map(cols).filter(x => x[0] === jenis && x[1]);
+  const ada = new Set(sendiri.map(x => x[1]));
+  return [...sendiri, ...(perJenis.get(jenis) || []).filter(r => !ada.has(r[2])).map(r => [r[0], r[2], r[3], '', r[4], r[1]])];
+}
+/** Jenis defect untuk asal dan item; bila asal itu tidak punya daftar (mis. Antar Site), pakai semua yang fisiknya cocok. */
+export function defectUntuk(m: Master, asal: string, jenis: string, item: string) {
+  const fisik = fisikItem.get(item) || (isBox(jenis) ? 'Fitting' : 'Pipa');
+  const cocok = defs(m).filter(x => !item && !jenis ? true : !x[2] || x[2] === 'Semua' || x[2] === fisik);
+  const seAsal = cocok.filter(x => x[0] === asal);
+  return [...new Set((seAsal.length || !asal ? seAsal : cocok).map(x => x[1]))];
+}
 export const defs = (m: Master) => lines(m.defect).map(cols).filter(x => x[0] && x[1]);
-export const asalList = (m: Master) => [...new Set(defs(m).map(x => x[0]))];
+export const asalList = (m: Master) => [...new Set([...defs(m).map(x => x[0]), 'Antar Site'])];
 export const kategoriList = (m: Master, asal: string, jenis: string) =>
-  asal === 'Antar Site' ? ['Handling Antar Site']
+  asal === 'Antar Site' ? ['Antar Site']
     : [...new Set(lines(m.kategori).map(cols).filter(a => a[0] && (!a[1] || a[1] === 'Semua' || a[1] === jenis)).map(a => a[0]))];
 export const users = (m: Master): User[] => lines(m.users).map(l => { const [nama, peran, plant] = cols(l); return { nama, peran: peran as Role, plant }; }).filter(u => u.nama);
 
@@ -84,6 +101,14 @@ export function defaultMaster(): Master {
 /** Melengkapi master lama dengan nilai yang ditambahkan versi-versi sebelumnya. */
 export function normalizeMaster(input: Master): Master {
   const m: Master = structuredClone(input);
+  if (!m.katalog) { // sekali saja: daftar defect dan kategori mengikuti sheet
+    m.katalog = 1;
+    m.antar = 1;
+    const asal = ['Produksi', 'Warehouse'];
+    m.defect = [...katalog.defect].sort((a, b) => asal.indexOf(a[0]) - asal.indexOf(b[0])).map(x => x.join('|')).join('\n');
+    m.kategori = katalog.kategori.join('\n');
+    for (const d of Object.values(m.plant)) d.jenis = [...J];
+  }
   P.forEach((p, i) => {
     const d = (m.plant[p] ??= { pic: '', warna: '', item: '' });
     d.rak ??= ['A-01', 'A-02', 'B-01'].map(x => `CONTOH Rak ${i ? 'LA' : 'CBT'} ${x}`).join('\n');

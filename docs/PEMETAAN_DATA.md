@@ -42,6 +42,17 @@ Di database tetapi tidak ada di sheet: status validasi, pembuat (`oleh`), riwaya
 
 1. Tautan foto untuk kolom 21.
 2. Harga dan berat dihitung ulang di server.
-3. Tab `Master` dan `JENIS_DEFECT` pada sheet (isinya belum terbaca).
+3. Harga dan biaya dari tab `Master` (sengaja tidak dimasukkan karena repo publik).
 4. Impor data lama dari sheet ke database.
 5. Pemasangan server; situs GitHub Pages masih menyimpan data di perangkat.
+
+## Master sheet → aplikasi (`web/src/katalog.json`, salinan 24-12-2026)
+
+| Sheet | Aplikasi |
+|---|---|
+| Master: Jenis item | pilihan Jenis item |
+| Master: Category | Sub kategori (penyaring Nama item) |
+| Master: Nama Item, Article, BERAT, jenis_Fisik | Nama item, Article, tonase, saringan defect |
+| Master: HARGA, Biyaya, Total Biyaya, KELAS, Ukuran Box | belum dipakai |
+| Jenis_defect: Jenis_cacat, Asal Reject, jenis_Fisik | Jenis defect |
+| Kategori defect | Category defect |

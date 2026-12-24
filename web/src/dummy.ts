@@ -11,7 +11,7 @@ const ITEMS = [ // nama, jenis, harga, berat kg
   ['CONTOH Fitting Tee 1"', 'Fitting', 30000, 1.8],
 ] as const;
 const DEFECT = ['Basah', 'CONTOH Retak', 'CONTOH Pecah', 'CONTOH Penyok', 'CONTOH Baret'];
-const KATEGORI = ['Handling Muat', 'Handling Produksi', 'Handling Susun', 'Handling Storage', 'Return Agen'];
+const KATEGORI = ['Handling Muat', 'Handling Susun', 'Produksi', 'Storage', 'Return Agen'];
 
 export function buatDummy(jumlah = 150, kini = new Date()): LocalRec[] {
   let s = 7;
@@ -31,7 +31,7 @@ export function buatDummy(jumlah = 150, kini = new Date()): LocalRec[] {
     const antar = asal === 'Antar Site';
     return {
       uid: `dummy-${i}`, id: +d + i, oleh: pic, pic, status, alasan: status === 'Ditolak' ? 'Contoh: foto kurang jelas' : '',
-      tgl, asal, plant: P[p], jenis, item, defect: pilih(DEFECT), kategori: antar ? 'Handling Antar Site' : pilih(KATEGORI),
+      tgl, asal, plant: P[p], jenis, item, defect: pilih(DEFECT), kategori: antar ? 'Antar Site' : pilih(KATEGORI),
       qty: String(qty), harga: fmt(harga), total: fmt(harga * qty), tonase: fmt((berat * qty) / 1000),
       warna: fitting || antar ? '' : pilih(['CONTOH Merah', 'CONTOH Biru']), rak: fitting || antar ? '' : `CONTOH Rak A-0${1 + acak(4)}`,
       asalplant: antar ? P[1 - p] : '', nosj: antar ? `SJ-${1000 + acak(9000)}` : '', tglkirim: antar ? tgl : '', tglsampai: antar ? tgl : '',
