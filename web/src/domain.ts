@@ -41,6 +41,26 @@ export function defectUntuk(m: Master, asal: string, jenis: string, item: string
   const seAsal = cocok.filter(x => x[0] === asal);
   return [...new Set((seAsal.length || !asal ? seAsal : cocok).map(x => x[1]))];
 }
+/** Baris master dengan article dan jenis yang sama (rumus AppSheet). Plant terpilih didahulukan. */
+export function cariArtikel(m: Master, plant: string, jenis: string, artikel: string) {
+  if (!artikel) return undefined;
+  for (const p of [plant, ...Object.keys(m.plant)]) {
+    const hit = items(m, p, jenis).find(x => x[2] === artikel);
+    if (hit) return hit;
+  }
+}
+/** Item yang bisa dipilih: milik plant, ditambah hasil scan bila master-nya ada di plant lain. */
+export function itemList(m: Master, plant: string, jenis: string, artikel = '') {
+  const milik = items(m, plant, jenis);
+  const hit = cariArtikel(m, plant, jenis, artikel);
+  return hit && !milik.some(x => x[1] === hit[1]) ? [...milik, hit] : milik;
+}
+/** INDEX(SPLIT([Scan],"|"),1) = Box ID, INDEX(..., 2) = Article number. */
+export function pecahScan(scan: string) {
+  const [boxid = '', artikel = ''] = scan.split('|').map(x => x.trim());
+  return boxid && artikel ? { boxid, artikel } : null;
+}
+
 export const defs = (m: Master) => lines(m.defect).map(cols).filter(x => x[0] && x[1]);
 export const asalList = (m: Master) => [...new Set([...defs(m).map(x => x[0]), 'Antar Site'])];
 export const kategoriList = (m: Master, asal: string, jenis: string) =>
@@ -48,8 +68,8 @@ export const kategoriList = (m: Master, asal: string, jenis: string) =>
     : [...new Set(lines(m.kategori).map(cols).filter(a => a[0] && (!a[1] || a[1] === 'Semua' || a[1] === jenis)).map(a => a[0]))];
 export const users = (m: Master): User[] => lines(m.users).map(l => { const [nama, peran, plant] = cols(l); return { nama, peran: peran as Role, plant }; }).filter(u => u.nama);
 
-export function nilai(m: Master, f: Pick<Form, 'plant' | 'jenis' | 'item' | 'qty'>) {
-  const x = items(m, f.plant, f.jenis).find(a => a[1] === f.item) || [];
+export function nilai(m: Master, f: Pick<Form, 'plant' | 'jenis' | 'item' | 'qty' | 'artikel'>) {
+  const x = itemList(m, f.plant, f.jenis, f.artikel).find(a => a[1] === f.item) || [];
   const q = Math.max(0, +f.qty);
   const fmtN = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 6 });
   const h = x[3] ? +(/^\d{1,3}(\.\d{3})+$/.test(x[3]) ? x[3].replace(/\./g, '') : x[3]) : NaN;

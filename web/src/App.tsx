@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { allRecords, db, getKv, getMaster, putKv } from './db';
 import { users, type Role, type User } from './domain';
 import { api, importLocal, login, logout, ONLINE_MODE, sync, type Session } from './sync';
 import Input from './pages/Input';
+import { useUpdate } from './update';
 
 const Data = lazy(() => import('./pages/Data'));
 const QA = lazy(() => import('./pages/QA'));
@@ -35,6 +36,9 @@ export default function App() {
   const notice = useQuery({ queryKey: ['notice'], queryFn: async () => (await getKv<string>('notice')) || '' }).data;
   const [tab, setTab] = useState<number | null>(null);
   const [toast, setToast] = useState('');
+  const update = useUpdate();
+  const dibuka = useRef(new Set<string>()); // halaman yang pernah dibuka, per user
+  const posisi = useRef<Record<number, number>>({});
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 3500); return () => clearTimeout(t); }, [toast]);
 
   if (!master || !records || session === undefined || localName === undefined) return null;
@@ -44,7 +48,13 @@ export default function App() {
   const user: User = session ?? list.find(u => u.nama === localName) ?? list[0];
   const boleh = BOLEH[user.peran] || [1];
   const aktif = tab !== null && boleh.includes(tab) ? tab : boleh[0];
-  const go = (i: number) => { setTab(i); scrollTo(0, 0); };
+  dibuka.current.add(`${user.nama}:${aktif}`);
+  const pernah = (i: number) => dibuka.current.has(`${user.nama}:${i}`);
+  const go = (i: number) => {
+    posisi.current[aktif] = scrollY;
+    setTab(i);
+    requestAnimationFrame(() => scrollTo(0, i === aktif ? 0 : posisi.current[i] || 0));
+  };
   const terlihat = records.filter(r => r.status !== 'Dihapus' && (user.peran === 'PIC' ? r.oleh === user.nama : user.peran === 'SPV' ? r.plant === user.plant : user.peran === 'SPV QA' ? r.asal === 'Produksi' : true));
   const changed = () => { qc.invalidateQueries({ predicate: q => q.queryKey[0] !== 'sync' }); if (ONLINE_MODE) status.refetch(); };
   const pending = status.data?.length ?? 0;
@@ -83,13 +93,17 @@ export default function App() {
         )}
         {/* Input tetap terpasang supaya isian tidak hilang saat pindah tab */}
         {boleh.includes(0) && <Input key={user.nama} hidden={aktif !== 0} master={master} user={user} onSaved={msg => { setToast(msg); changed(); }} />}
-        <Suspense fallback={<p className="empty">Memuat…</p>}>
-          {aktif === 1 && user.peran === 'SPV QA' && <QA records={terlihat} />}
-          {aktif === 1 && user.peran !== 'SPV QA' && <Data key={user.nama} records={terlihat} user={user} onChanged={changed} onInput={() => go(0)} />}
-          {aktif === 2 && <Setting master={master} user={user} onSaved={changed}
-            setPassword={session ? (nama, password) => api('/password', { method: 'POST', body: JSON.stringify({ nama, password }) }) : undefined} />}
-          {aktif === 3 && <Dashboard key={user.nama} records={records} plant={user.peran === 'SPV' ? user.plant : ''} />}
-        </Suspense>
+        {[1, 2, 3].filter(pernah).map(i => (
+          <div key={`${user.nama}:${i}`} className="halaman" hidden={aktif !== i}>
+            <Suspense fallback={<p className="empty">Memuat…</p>}>
+              {i === 1 && user.peran === 'SPV QA' && <QA records={terlihat} />}
+              {i === 1 && user.peran !== 'SPV QA' && <Data records={terlihat} user={user} onChanged={changed} onInput={() => go(0)} />}
+              {i === 2 && <Setting master={master} user={user} onSaved={changed}
+                setPassword={session ? (nama, password) => api('/password', { method: 'POST', body: JSON.stringify({ nama, password }) }) : undefined} />}
+              {i === 3 && <Dashboard records={records} plant={user.peran === 'SPV' ? user.plant : ''} aktif={aktif === 3} />}
+            </Suspense>
+          </div>
+        ))}
       </main>
       <nav aria-label="Menu utama" hidden={boleh.length < 2}>
         {TABS.map((t, i) => boleh.includes(i) && (
@@ -98,6 +112,7 @@ export default function App() {
           </button>
         ))}
       </nav>
+      {update && <button type="button" className="update" onClick={update}>Versi baru tersedia. <b>Perbarui</b></button>}
       {toast && <div id="toast" role="status">{toast}</div>}
     </>
   );

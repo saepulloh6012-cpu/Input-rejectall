@@ -46,6 +46,9 @@
 
 ## 2026-12-24
 
+- Scan fitting mengikuti rumus AppSheet: Box ID dan Article number dari barcode, nama item dicari dari article + jenis (plant terpilih dulu, lalu plant lain).
+- Pindah tab tidak memuat ulang halaman; dashboard tidak berkedip; ada tombol "Perbarui" saat versi baru tersedia.
+- Dashboard: panel Batang, Tonase, dan Harga dalam satu area, dengan rincian per plant, defect, atau item.
 - Data contoh (dummy) bisa diisi dan dihapus dari tab Data (mode lokal).
 - Dashboard di HP: pilihan digabung ke satu tombol, angka utama di layar pertama, tabel bisa dilipat, detail berbentuk kartu. Desktop dan Mode TV tidak berubah.
 - Tab Dashboard di aplikasi web memakai dashboard yang sudah ada, dengan data temuan aplikasi.

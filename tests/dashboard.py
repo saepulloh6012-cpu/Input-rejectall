@@ -52,12 +52,29 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape')
     assert not ev('SATU_LAYAR')
 
+    # Batang, tonase, harga dalam satu area dan sama dengan jumlah barisnya
+    def angka():
+        return ev("(()=>{const r=terpilih();return [num(total(r,x=>x.qty)),num(total(r,x=>x.kg)/1000,3),rupiah(total(r,x=>x.rp))]})()")
+    for plant in ['semua'] + ev('daftarPlant()'):
+        ev('n=>setPlant(n)', plant)
+        q, ton, rp = angka()
+        expect(pg.locator('#tigaQty')).to_have_text(q)
+        expect(pg.locator('#tigaTon')).to_have_text(ton + ' ton')
+        expect(pg.locator('#tigaRp')).to_have_text(rp)
+    ev("setPlant('semua')")
+    for dim in ('Defect', 'Item', 'Plant'):
+        pg.locator('.tiga__pilih button', has_text=dim).click()
+        expect(pg.locator('#tiga th').first).to_have_text(dim)
+    pg.locator('#tiga th button', has_text='Harga').click()
+    nilai = [int(t.replace('Rp', '').replace('.', '').strip()) for t in pg.locator('#tiga tbody td:nth-child(4)').all_inner_texts()]
+    assert nilai == sorted(nilai, reverse=True), 'urutan harga salah'
+
     # Tampilan HP: tidak melebar, angka utama di layar pertama, tabel bisa dibuka
     hp = b.new_page(viewport={'width': 360, 'height': 640}, has_touch=True, is_mobile=True)
     hp.on('pageerror', lambda e: errs.append(str(e)))
     hp.goto(URL)
     assert hp.evaluate('document.documentElement.scrollWidth') <= 360, 'melebar di HP'
-    assert hp.locator('.kpi__value').first.bounding_box()['y'] < 500, 'angka utama tidak terlihat'
+    assert hp.locator('#tigaRp').bounding_box()['y'] < 560, 'angka utama tidak terlihat'
     expect(hp.locator('#metricSeg')).to_be_hidden()
     hp.click('.hp-filter')
     hp.locator('#metricSeg button', has_text='Berat').click()

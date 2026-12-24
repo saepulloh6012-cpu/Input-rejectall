@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { db, type LocalRec } from '../db';
-import { defectUntuk, asalList, isBox, items, J, kategoriList, lines, newUid, nilai, plantList, qtyOk, tanpaLok, today, uom, type Form, type Master, type User } from '../domain';
+import { defectUntuk, asalList, isBox, itemList, items, J, kategoriList, lines, newUid, nilai, plantList, pecahScan, cariArtikel, qtyOk, tanpaLok, today, uom, type Form, type Master, type User } from '../domain';
 import { compress } from '../image';
 import { enqueue } from '../sync';
 import { dariTombol } from '../motion';
@@ -19,7 +19,7 @@ function derive(m: Master, user: User, f: Form): Form {
   n.asal = keep(n.asal, asalList(m));
   n.jenis = keep(n.jenis, jenis) || only(jenis);
   n.pic = keep(n.pic, pics) || only(pics);
-  n.item = keep(n.item, items(m, n.plant, n.jenis).map(x => x[1]));
+  n.item = keep(n.item, itemList(m, n.plant, n.jenis, n.artikel).map(x => x[1]));
   const kat = kategoriList(m, n.asal, n.jenis);
   n.kategori = n.asal === 'Antar Site' ? kat[0] : keep(n.kategori, kat);
   const boleh = defectUntuk(m, n.asal, n.jenis, n.item);
@@ -55,7 +55,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   const ant = f.asal === 'Antar Site';
   const box = isBox(f.jenis);
   const cfg = master.plant[f.plant];
-  const barang = items(master, f.plant, f.jenis);
+  const barang = itemList(master, f.plant, f.jenis, f.artikel);
   const subs = [...new Set(barang.map(x => x[5]).filter(Boolean))];
   const subAktif = subs.includes(subPilih) ? subPilih : subs.length === 1 ? subs[0] : '';
   const semuaDefect = f.asal ? defectUntuk(master, f.asal, f.jenis, f.item) : [];
@@ -92,11 +92,11 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   const err = (k: string) => bad.includes(k) && sisa.some(w => w[0] === k) && <div className="err">ⓘ Wajib diisi</div>;
 
   function scan(value: string) {
-    const a = value.trim().split('|').map(x => x.trim());
-    const ok = a.length === 2 && !!a[0] && !!a[1];
-    const hit = ok ? items(master, f.plant, f.jenis).find(x => x[2] === a[1]) : undefined;
-    set({ scan: value, boxid: ok ? a[0] : '', artikel: ok ? a[1] : '', ...(value.trim() && { item: hit?.[1] || '' }) });
-    setMsg(!value.trim() || hit ? '' : !ok ? 'Format barcode salah. Harus BoxID|Article number.' : `Article number ${a[1]} belum ada di Master item ${f.jenis} ${f.plant}.`);
+    const kode = pecahScan(value);
+    const hit = kode ? cariArtikel(master, f.plant, f.jenis, kode.artikel) : undefined;
+    set({ scan: value, boxid: kode?.boxid || '', artikel: kode?.artikel || '', ...(value.trim() && { item: hit?.[1] || '' }) });
+    if (hit) setSub(hit[5] || '');
+    setMsg(!value.trim() || hit ? '' : !kode ? 'Format barcode salah. Harus BoxID|Article number.' : `Article number ${kode.artikel} belum ada di Master item jenis ${f.jenis}.`);
   }
   async function scanFoto(file?: File) {
     if (!file) return;

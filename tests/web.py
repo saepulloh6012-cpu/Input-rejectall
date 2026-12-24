@@ -124,6 +124,22 @@ with sync_playwright() as p:
         pg.evaluate('dispatchEvent(new Event("online"))')
         expect(pg.locator('.sync')).to_have_count(0, timeout=40000)
 
+    # Scan fitting: BoxID|Article, nama item dari master (article + jenis sama)
+    tab(pg, 'Input')
+    bagian(pg, 'Item')
+    pg.locator('#v-jenis button').click()
+    pg.locator('#opts label').filter(has_text=__import__('re').compile('^Fitting$')).click()
+    for kode, box, art, item in (('BOX1|CONTOH-CBT', 'BOX1', 'CONTOH-CBT', 'CONTOH Fitting CBT'), ('BOX2 | CONTOH-LA', 'BOX2', 'CONTOH-LA', 'CONTOH Fitting LA')):
+        pg.fill('#scan', kode)
+        pg.press('#scan', 'Enter')
+        expect(pg.locator('#boxid')).to_have_value(box)
+        expect(pg.locator('#artikel')).to_have_value(art)
+        expect(pg.locator('#v-item button')).to_contain_text(item)
+        expect(pg.locator('#harga')).to_have_value('10.000')
+    pg.fill('#scan', 'BOX3|TIDAK-ADA')
+    pg.press('#scan', 'Enter')
+    expect(pg.locator('#msg')).to_contain_text('belum ada di Master item')
+
     # SPV: di mode online pakai HP lain
     if ONLINE:
         ctx, pg = buka()
@@ -166,10 +182,20 @@ with sync_playwright() as p:
     tab(pg, 'Dashboard')
     dash = pg.frame_locator('#dash')
     expect(dash.locator('#rowinfo')).to_have_text('3 dari 3 baris')
-    expect(dash.locator('.kpi__value').first).to_contain_text('6')  # batang: 3 (data lama) + 2 + 1
+    expect(dash.locator('#tigaQty')).to_have_text('6')  # batang: 3 (data lama) + 2 + 1
     expect(dash.locator('#quality')).to_contain_text('Dari temuan di aplikasi')
     assert pg.evaluate('document.documentElement.scrollWidth') <= 390
     assert dash.locator('body').evaluate('b => b.scrollWidth <= innerWidth + 1'), 'dashboard melebar di HP'
+
+    # Pindah tab tidak memuat ulang: filter di Data dan dashboard tetap ada
+    tab(pg, 'Data')
+    pg.fill('#q', 'item lama')
+    tab(pg, 'Dashboard')
+    tab(pg, 'Data')
+    expect(pg.locator('#q')).to_have_value('item lama')
+    pg.fill('#q', '')
+    expect(pg.locator('#dash')).to_have_count(1)
+    tab(pg, 'Dashboard')
 
     # File cadangan dari form lama bisa dipulihkan, dua kali tidak menggandakan
     cadangan = pathlib.Path(tempfile.mkdtemp()) / 'c.json'
@@ -189,8 +215,7 @@ with sync_playwright() as p:
         expect(pg.locator('[aria-label="Status"] option').first).not_to_have_text(asli)
         tab(pg, 'Dashboard')
         expect(pg.frame_locator('#dash').locator('#rowinfo')).not_to_have_text('4 dari 4 baris')
-        tab(pg, 'Data')
-        pg.locator('summary', has_text='Data contoh').click()
+        tab(pg, 'Data')  # panel tetap terbuka karena tab tidak dipasang ulang
         pg.get_by_role('button', name='Hapus data contoh').click()
         expect(pg.locator('[aria-label="Status"] option').first).to_have_text(asli)
 

@@ -504,6 +504,25 @@ body:not(.satu-layar) .tv-exit{display:none}
    TAMPILAN HP (<= 720px). Desktop dan Mode TV tidak berubah.
    ========================================================== */
 .lompat,.hp-filter,.hp-lagi{display:none}
+button{transition:background-color .15s,border-color .15s,color .15s,transform .1s;-webkit-tap-highlight-color:transparent}
+button:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.tiga{background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;padding:14px;margin-bottom:13px}
+.tiga__angka{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px}
+.tiga__angka>div{min-width:0;background:var(--biru);color:#fff;border-radius:10px;padding:10px 12px}
+.tiga__angka span{display:block;font-size:12px;font-weight:700;letter-spacing:.4px}
+.tiga__angka b{display:block;font-size:30px;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.tiga__angka small{font-size:13px}
+.tiga__pilih{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0 6px;color:var(--muted);font-size:13px}
+.tiga__pilih button{min-height:36px;padding:0 14px;border:1px solid var(--line-strong);border-radius:18px;background:#fff;font:700 13px var(--font);color:var(--txt);cursor:pointer}
+.tiga__pilih button[aria-pressed=true]{background:var(--biru);border-color:var(--biru);color:#fff}
+.tiga table{width:100%;font-variant-numeric:tabular-nums}
+.tiga th{position:static;background:#EFEFEC}
+.tiga th button{border:0;background:none;font:inherit;color:inherit;cursor:pointer;min-height:32px;padding:0;text-transform:inherit}
+.tiga th:not(:first-child),.tiga td:not(:first-child){text-align:right;width:1%}
+.tiga td:first-child{white-space:normal;overflow-wrap:anywhere}
+.tiga__lagi{width:100%;min-height:40px;border:0;background:none;color:var(--biru);font:700 13px var(--font);cursor:pointer}
+.tiga p{margin:4px 0 0;color:var(--muted);font-size:12px}
 @media screen and (max-width:720px){
   html,body{height:auto}
   body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
@@ -547,17 +566,22 @@ body:not(.satu-layar) .tv-exit{display:none}
 
   .kpis{grid-template-columns:1fr 1fr;gap:8px}
   .kpis>.kpi{padding:10px 12px;min-width:0;border-radius:12px}
-  .kpis>.kpi:first-child{grid-column:1/-1;background:var(--biru);color:#fff;border-color:var(--biru)}
-  .kpis>.kpi:first-child :is(.kpi__label,.kpi__value,.kpi__value small,.kpi__note){color:#fff}
-  .kpis>.kpi:first-child .kpi__spark{display:none}
-  .kpis>.kpi:first-child .delta{background:#fff;padding:2px 8px;border-radius:10px}
-  .kpis>.kpi:last-child:nth-child(even){grid-column:1/-1}
   .kpi__label{font-size:11px;letter-spacing:.3px}
   .kpi__value{margin-top:4px;font-size:clamp(20px,6.4vw,26px);overflow-wrap:anywhere}
   .kpis>.kpi:first-child .kpi__value{font-size:38px}
   .kpi__foot{flex-wrap:wrap;gap:2px 8px;margin-top:4px}
   .kpi__note{font-size:12px}
   .kpi__spark{height:24px;margin-top:4px}
+
+  /* di HP, tiga angka sudah ada di panel atas */
+  #tiga~.kpis>.kpi:nth-child(-n+3){display:none}
+  .tiga{padding:8px;margin-bottom:8px}
+  .tiga__angka{grid-template-columns:1fr 1fr;gap:6px}
+  .tiga__harga{grid-column:1/-1}
+  .tiga__angka b{font-size:28px}
+  .tiga__pilih button{min-height:44px}
+  .tiga th,.tiga td{padding:9px 5px;font-size:12.5px}
+  .tiga th button{min-height:44px}
 
   .insight{padding:12px}
   .insight li{font-size:14px;line-height:1.5}
@@ -914,7 +938,8 @@ function tanggalID(s){
    3.3 PENGAMBILAN DATA
    ========================================================== */
 function reload(force){
-  document.getElementById('content').innerHTML =
+  // di aplikasi, tampilan lama dipertahankan sampai data baru siap (tidak berkedip)
+  if (!RAW || !RAW.aplikasi) document.getElementById('content').innerHTML =
     '<div class="state"><div class="spinner"></div>Mengambil data dari spreadsheet…</div>';
 
   if (location.hash === '#app') {      // dipasang di dalam aplikasi form reject
@@ -1833,6 +1858,7 @@ function render(){
   var html = '<div>'
     /* ---- ringkasan ---- */
     + bagian('ringkasan', 'Ringkasan ' + (PRODUK || '') + ' (' + sat1 + ')')
+    + panelTiga(rows)
     + blokKPI(rows, banyakTahun)
     + '<div class="grid grid--2 grid--utama">'
     +   kartu('Tren ' + M().nama + ' per Bulan', '',
@@ -1896,6 +1922,59 @@ function render(){
 
   document.getElementById('content').innerHTML = html;
   if (DETAIL_BUKA) isiTabel();
+}
+
+/* ---- 3.6.0 Batang, tonase, dan harga dalam satu area ---- */
+var TIGA_DIM = 'plant', TIGA_URUT = 'q', TIGA_SEMUA = false;
+var TIGA_PILIHAN = {
+  plant : ['Plant',  function (r){ return r.plant; }],
+  defect: ['Defect', kunciDefect],
+  item  : ['Item',   function (r){ return r.item; }]
+};
+function panelTiga(rows){
+  var nama = sat() === 'box' ? 'Box' : 'Batang';
+  var q = total(rows, function (r){ return r.qty; });
+  var kg = total(rows, function (r){ return r.kg; });
+  var rp = total(rows, function (r){ return r.rp; });
+  var daftar = rekapKunci(rows, TIGA_PILIHAN[TIGA_DIM][1])
+    .sort(function (a, b){ return b[TIGA_URUT] - a[TIGA_URUT]; });
+  var tampil = TIGA_SEMUA ? daftar : daftar.slice(0, 5);
+
+  var h = '<section class="tiga" id="tiga" aria-label="Batang, tonase, dan harga">'
+    + '<div class="tiga__angka">'
+    +   '<div><span>' + nama + '</span><b id="tigaQty">' + num(q) + '</b></div>'
+    +   '<div><span>Tonase</span><b id="tigaTon">' + num(kg / 1000, 3) + '<small> ton</small></b></div>'
+    +   '<div class="tiga__harga"><span>Harga</span><b id="tigaRp">' + rupiah(rp) + '</b></div>'
+    + '</div>'
+    + '<div class="tiga__pilih">Rincian per ' + Object.keys(TIGA_PILIHAN).map(function (k){
+        return '<button type="button" aria-pressed="' + (k === TIGA_DIM) + '" onclick="aturTiga(\'dim\',\''
+          + k + '\')">' + TIGA_PILIHAN[k][0] + '</button>';
+      }).join('') + '</div>'
+    + '<table><thead><tr><th>' + TIGA_PILIHAN[TIGA_DIM][0] + '</th>'
+    + [['q', nama], ['kg', 'Ton'], ['rp', 'Harga']].map(function (c){
+        return '<th aria-sort="' + (TIGA_URUT === c[0] ? 'descending' : 'none') + '">'
+          + '<button type="button" onclick="aturTiga(\'urut\',\'' + c[0] + '\')">' + c[1]
+          + (TIGA_URUT === c[0] ? ' &#8595;' : '') + '</button></th>';
+      }).join('') + '</tr></thead><tbody>'
+    + tampil.map(function (t){
+        return '<tr><td>' + esc(t.k) + '</td><td>' + num(t.q) + '</td><td>' + num(t.kg / 1000, 3)
+          + '</td><td>' + rupiah(t.rp) + '</td></tr>';
+      }).join('')
+    + '</tbody></table>';
+  if (daftar.length > 5) {
+    h += '<button type="button" class="tiga__lagi" onclick="aturTiga(\'semua\')">'
+      + (TIGA_SEMUA ? 'Ringkas' : 'Lihat semua (' + daftar.length + ')') + '</button>';
+  }
+  if (TIGA_DIM === 'defect') {
+    h += '<p>Laporan dengan beberapa defect dihitung di tiap defect.</p>';
+  }
+  return h + '</section>';
+}
+function aturTiga(apa, nilai){
+  if (apa === 'dim') { TIGA_DIM = nilai; TIGA_SEMUA = false; }
+  else if (apa === 'urut') TIGA_URUT = nilai;
+  else TIGA_SEMUA = !TIGA_SEMUA;
+  document.getElementById('tiga').outerHTML = panelTiga(terpilih());
 }
 
 /* ---- 3.6.1 Potongan tampilan ---- */
