@@ -1,5 +1,9 @@
 # Changelog
 
+- 2026-12-24: Tampilan Dashboard dirapikan untuk desktop dan HP; grafik tren dan defect naik ke bagian ringkasan; warna mengikuti aplikasi.
+
+- 2026-12-24: Dashboard menampilkan data contoh berlabel selama belum ada temuan.
+
 ## 2026-12-24
 
 - Data contoh (dummy) bisa diisi dan dihapus dari tab Data (mode lokal).
