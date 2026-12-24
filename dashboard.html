@@ -375,7 +375,7 @@ tbody tr:hover{background:#F3F6F9}
 .state{padding:48px 20px;text-align:center;color:var(--muted);font-size:14px}
 .spinner{width:26px;height:26px;margin:0 auto 12px;border-radius:50%;
          border:2.5px solid #D6DEE6;border-top-color:var(--biru);
-         animation:spin .8s linear infinite}
+         animation:spin .8s cubic-bezier(.45,.15,.55,.85) infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 
@@ -2775,6 +2775,45 @@ body:not(.satu-layar) :is(.card,.insight,.kpis,.toolbar){box-shadow:0 1px 2px #1
   });
   kotak.addEventListener('click', function(e){ if (e.target === kotak) kotak.close(); });
   if (RAW) render();
+})();
+</script>
+<style>
+/* gerak: sama dengan aplikasi (ease-out, 200-300 ms, stagger 50 ms, tekan 0.96) */
+button,.chip,.plantkartu,.lompat a{transition:scale .3s cubic-bezier(.34,1.56,.64,1),background-color .2s cubic-bezier(.22,1,.36,1),border-color .2s cubic-bezier(.22,1,.36,1)}
+button:not(:disabled):active,.chip:active,.plantkartu:active,.lompat a:active,div[data-cari]:active{scale:.96}
+@keyframes naik{from{opacity:0;translate:0 8px}}
+@keyframes muncul{from{opacity:0;scale:.9}}
+body:not(.satu-layar) :is(#content>div>*,.kpi,.plantkartu),#rinci details{animation:naik .26s cubic-bezier(.22,1,.36,1) backwards;animation-delay:calc(var(--i,0)*50ms)}
+body:not(.satu-layar) :is(#content>div>*,.kpi,.plantkartu):nth-child(2),#rinci details:nth-of-type(2){--i:1}
+body:not(.satu-layar) :is(#content>div>*,.kpi,.plantkartu):nth-child(3),#rinci details:nth-of-type(3){--i:2}
+body:not(.satu-layar) :is(#content>div>*,.kpi,.plantkartu):nth-child(4),#rinci details:nth-of-type(4){--i:3}
+body:not(.satu-layar) :is(#content>div>*,.kpi,.plantkartu):nth-child(n+5),#rinci details:nth-of-type(n+5){--i:4}
+.dd__panel.masuk,#rinci[open]{animation:muncul .24s cubic-bezier(.22,1,.36,1)}
+.dd__panel{transform-origin:top left}.dd--kanan .dd__panel{transform-origin:top right}
+@media(prefers-reduced-motion:reduce){*,::backdrop{animation:none!important;transition:none!important}*:active{scale:1!important}}
+</style>
+<script>
+/* menu tumbuh dari tombol yang ditekan */
+(function(){
+  var asal = null, kotak = document.getElementById('rinci');
+  document.addEventListener('touchstart', function(){}, { passive:true });
+  document.addEventListener('click', function(e){ var el = e.target.closest('[data-cari],button'); if (el && !kotak.contains(el)) asal = el.getBoundingClientRect(); }, true);
+  var bukaAsli = kotak.showModal;
+  kotak.showModal = function(){
+    bukaAsli.call(kotak);
+    if (!asal) return;
+    var x = (innerWidth - kotak.offsetWidth) / 2, y = innerWidth <= 720 ? innerHeight - kotak.offsetHeight : (innerHeight - kotak.offsetHeight) / 2;
+    kotak.style.transformOrigin = (asal.left + asal.width / 2 - x) + 'px ' + (asal.top + asal.height / 2 - y) + 'px';
+  };
+  var lipatAsli = lipat;
+  lipat = function(key){
+    lipatAsli(key);
+    var panel = document.querySelector('.dd.is-buka .dd__panel');
+    if (!panel) return;
+    var t = panel.parentNode.getBoundingClientRect(), p = panel.getBoundingClientRect();
+    if (innerWidth <= 920) panel.style.transformOrigin = (t.left + t.width / 2 - p.left) + 'px ' + (t.top + t.height / 2 - p.top) + 'px';
+    panel.classList.add('masuk');   // hanya saat dibuka, tidak saat daftar disusun ulang
+  };
 })();
 </script>
 </body>
