@@ -48,7 +48,7 @@
   --muted:#5B6470;
   --dim:#7A828C;
 
-  --biru:#1F4E79;      /* aksen utama */
+  --biru:#314745;      /* aksen utama */
   --baja:#6B7C8C;      /* seri kedua pada grafik */
   --abu:#9AA3AD;
   --merah:#B42318;     /* perlu perhatian */
@@ -99,7 +99,7 @@ body.skala-jumbo{--skala:1.25}
   border:1px solid var(--line-strong);background:var(--surface-2);
   color:var(--txt);font:600 14px var(--font);cursor:pointer;transition:.15s;
 }
-.btn:hover{background:var(--surface-3);border-color:rgba(31,78,121,.45)}
+.btn:hover{background:var(--surface-3);border-color:rgba(49,71,69,.45)}
 .btn--primary{
   background:var(--biru);border-color:var(--biru);color:#fff;font-weight:700;
 }
@@ -304,7 +304,7 @@ body.satu-layar .hero__bantu{display:none}
   padding:12px 14px;border:1px solid var(--line);border-radius:13px;cursor:pointer;
   background:#FFFFFF;transition:.15s;
 }
-.plantkartu:hover{border-color:rgba(31,78,121,.45);background:#F6F8FA}
+.plantkartu:hover{border-color:rgba(49,71,69,.45);background:#F6F8FA}
 .plantkartu--atas{border-color:var(--line-strong);border-left:4px solid var(--merah);background:#FFFFFF}
 .plantkartu__nama{font-size:15px;font-weight:700;display:flex;align-items:center;gap:7px}
 .plantkartu__tanda{
@@ -352,7 +352,7 @@ tbody tr:hover{background:#F3F6F9}
   border:1px solid var(--line-strong);background:var(--surface-3);
   color:var(--txt);font:400 13px var(--font);
 }
-.input:focus{border-color:rgba(31,78,121,.55)}
+.input:focus{border-color:rgba(49,71,69,.55)}
 
 .tabel-ringkas th,.tabel-ringkas td{padding:7px 10px;font-size:13px}
 .tabel-ringkas thead th{background:#EAEFF4;color:#1F3A52}
@@ -592,6 +592,92 @@ body:not(.satu-layar) .tv-exit{display:none}
   #tbl td[data-label="Nama Item"]{grid-column:1/-1;order:-1;font-weight:700;font-size:14px}
   #tbl td[data-label="Nama Item"]::before{display:none}
 }
+/* ============================================================
+   1.13 Rancangan layar (desktop dan HP). Mode TV tidak diubah.
+   ========================================================== */
+:root{--bg:#EDF0EF;--line:#DCE2E0;--line-strong:#BFC9C6;--txt:#17211F;--muted:#52625F;--dim:#6F7E7B;--biru:#314745;--radius:10px;--radius-sm:8px;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+::-webkit-scrollbar-thumb{background:#BFC9C6}
+:focus-visible{outline:2px solid var(--biru);outline-offset:2px}
+body:not(.satu-layar) .main{max-width:1560px;line-height:1.5}
+body:not(.satu-layar) :is(.kpi__label,.insight h3,th,.toolbar__label,.dd__kepala){text-transform:none;letter-spacing:0}
+body:not(.satu-layar) .toolbar__label{font-size:13px;font-weight:600}
+body:not(.satu-layar) .hero{background:none;border:0;padding:4px 0 8px;align-items:flex-end}
+body:not(.satu-layar) .hero h1{font-size:26px;letter-spacing:-.02em}
+body:not(.satu-layar) .toolbar{border-radius:var(--radius);box-shadow:0 1px 2px #0f2a2612}
+body:not(.satu-layar) .bagian{margin:28px 0 12px;scroll-margin-top:128px}
+body:not(.satu-layar) .bagian h2{font-size:19px;text-transform:none;letter-spacing:-.01em;color:var(--txt)}
+body:not(.satu-layar) .bagian h2::before,body:not(.satu-layar) .bagian span{display:none}
+body:not(.satu-layar) .kpi__foot{flex-wrap:wrap}
+body:not(.satu-layar) .kpis>.kpi{display:flex;flex-direction:column}
+body:not(.satu-layar) .kpi__foot{flex-direction:column;align-items:flex-start;gap:4px}
+body:not(.satu-layar) .kpi__spark{margin-top:auto;padding-top:8px;height:40px}
+
+/* ringkasan: satu panel bersekat, angka total paling menonjol */
+body:not(.satu-layar) .kpis{gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+body:not(.satu-layar) .kpis>.kpi{border:0;border-radius:0;box-shadow:none;padding:18px 20px;min-width:0}
+body:not(.satu-layar) .kpi__label{font-size:13px;font-weight:600}
+body:not(.satu-layar) .kpi__value{font-size:32px;letter-spacing:-.02em}
+body:not(.satu-layar) .kpis>.kpi:first-child{background:var(--biru);color:#fff}
+body:not(.satu-layar) .kpis>.kpi:first-child :is(.kpi__label,.kpi__value,.kpi__value small,.kpi__note){color:#fff}
+body:not(.satu-layar) .kpis>.kpi:first-child .kpi__value{font-size:52px;line-height:1}
+body:not(.satu-layar) .kpis>.kpi:first-child .delta{background:#fff;padding:2px 8px;border-radius:6px}
+body:not(.satu-layar) .kpis>.kpi:first-child .kpi__spark{display:none}
+
+body:not(.satu-layar) :is(.card,.insight){border-radius:var(--radius);padding:18px 20px}
+body:not(.satu-layar) .insight h3{font-size:16px;color:var(--txt)}
+body:not(.satu-layar) .insight ul{gap:0}
+body:not(.satu-layar) .insight li{padding:9px 0;border-top:1px solid var(--line);font-size:14.5px}
+body:not(.satu-layar) .insight li i{display:none}
+body:not(.satu-layar) .card__title{font-size:16px}
+body:not(.satu-layar) .tablewrap{border:0;border-radius:0;border-bottom:1px solid var(--line)}
+body:not(.satu-layar) th{background:#fff;font-size:12.5px;font-weight:600;border-bottom:2px solid var(--line-strong)}
+body:not(.satu-layar) .tabel-ringkas thead th{background:#fff;color:var(--muted)}
+body:not(.satu-layar) tbody tr:nth-child(even),body:not(.satu-layar) .tabel-ringkas tbody tr:nth-child(even) td{background:none}
+body:not(.satu-layar) tbody tr:hover td{background:#F2F5F4}
+body:not(.satu-layar) .tabel-ringkas .baris-total td{background:#F2F5F4!important;color:var(--txt);border-top:2px solid var(--line-strong)}
+
+@media screen and (min-width:721px){
+  body:not(.satu-layar) .lompat:not(:empty){display:flex;gap:4px;margin-top:12px;border-bottom:1px solid var(--line-strong)}
+  body:not(.satu-layar) .lompat a{padding:8px 14px;color:var(--muted);text-decoration:none;font-weight:600;font-size:14px;border-bottom:3px solid transparent;margin-bottom:-1px}
+  body:not(.satu-layar) .lompat a:hover,body:not(.satu-layar) .lompat a.is-on{color:var(--txt);border-bottom-color:var(--biru)}
+  body:not(.satu-layar) .grid--utama{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+}
+@media screen and (min-width:1100px){
+  body:not(.satu-layar) .kpis{grid-template-columns:1.5fr repeat(4,minmax(0,1fr))}
+}
+@media screen and (min-width:721px) and (max-width:1099px){
+  body:not(.satu-layar) .kpis{grid-template-columns:1fr 1fr}
+  body:not(.satu-layar) .kpis>.kpi:first-child{grid-column:1/-1}
+  body:not(.satu-layar) .grid--utama{grid-template-columns:minmax(0,1fr)}
+}
+
+@media screen and (max-width:720px){
+  body:not(.satu-layar) .main{padding:0 0 24px}
+  body:not(.satu-layar) .hero{background:#fff;padding:10px 14px;margin:0}
+  body:not(.satu-layar) .hero h1{font-size:18px}
+  body:not(.satu-layar) .toolbar{border-width:1px 0;border-radius:0;box-shadow:none}
+  body:not(.satu-layar) .hp-filter{padding:0 14px;font-weight:600}
+  .alert{margin:8px 12px}
+  body:not(.satu-layar) .lompat:not(:empty){margin:0;padding:0 6px;gap:0;background:#fff;border-bottom:1px solid var(--line)}
+  body:not(.satu-layar) .lompat a{min-height:48px;padding:0 12px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--muted);font-weight:600}
+  body:not(.satu-layar) .lompat a.is-on{color:var(--txt);border-bottom-color:var(--biru);background:none}
+  body:not(.satu-layar) .bagian{margin:0;padding:20px 14px 8px;scroll-margin-top:48px}
+  body:not(.satu-layar) .bagian h2{font-size:17px;white-space:normal}
+  body:not(.satu-layar) .kpis{gap:1px;border-width:0 0 1px;border-radius:0;margin-bottom:8px}
+  body:not(.satu-layar) .kpis>.kpi{border-radius:0;padding:12px 14px}
+  body:not(.satu-layar) .kpis>.kpi:first-child{margin-top:-1px;padding:16px 14px}
+  body:not(.satu-layar) .kpis>.kpi:first-child .kpi__value{font-size:44px}
+  body:not(.satu-layar) .kpi__value{font-size:clamp(20px,6.2vw,26px)}
+  body:not(.satu-layar) :is(.card,.insight){border-width:1px 0;border-radius:0;padding:14px;margin-bottom:8px}
+  body:not(.satu-layar) .grid{margin-bottom:8px}
+  body:not(.satu-layar) .grid>.card{margin-bottom:0}
+}
+/* di dalam aplikasi judul sudah ada di kepala; label data contoh harus terlihat di atas */
+body.di-aplikasi:not(.satu-layar) .hero h1{display:none}
+@media screen and (max-width:720px){
+  body:not(.satu-layar) #quality.kosong{order:0}
+}
 </style>
 </head>
 
@@ -691,7 +777,7 @@ var BLN   = ['','Jan','Feb','Mar','Apr','Mei','Jun','Jul','Ags','Sep','Okt','Nov
 
 /* Urutan warna grafik: biru tua, baja, abu, pasir, hijau tua, merah tua.
    Dipilih supaya terbaca saat dicetak hitam putih dan tidak menyilaukan. */
-var PALETTE = ['#1F4E79','#6B7C8C','#9AA3AD','#A9762A','#4F6F52',
+var PALETTE = ['#314745','#6B7C8C','#9AA3AD','#A9762A','#4F6F52',
                '#8C3B34','#5B6470','#7E8B99','#B08D57','#3F5B73'];
 
 var METRICS = {
@@ -895,7 +981,9 @@ function dataAplikasi(){
       var db = buka.result;
       var minta = db.transaction('records').objectStore('records').getAll();
       minta.onerror = function (){ db.close(); gagal(minta.error); };
-      minta.onsuccess = function (){ db.close(); ok(susunData(minta.result)); };
+      minta.onsuccess = function (){ db.close(); ok(minta.result.length ? susunData(minta.result)
+        // belum ada temuan: tampilkan contoh (hanya di layar, tidak disimpan)
+        : Object.assign(dataContoh(), { aplikasi:true, kosong:true })); };
     };
   });
 }
@@ -1419,7 +1507,7 @@ function grafikTren(labels, batangData, garisData, opt){
   var idB = uid();
 
   var s = svgBuka(W, H, opt.tinggi || 290)
-        + '<defs>' + gradasi(idB, opt.warnaBatang || '#1F4E79') + '</defs>'
+        + '<defs>' + gradasi(idB, opt.warnaBatang || '#314745') + '</defs>'
         + sumbuY(x0, x1, y0, y1, skB, opt.fmtY || ringkas);
 
   /* label sumbu X dijarangkan sesuai lebar bidang supaya tidak bertumpuk
@@ -1431,7 +1519,7 @@ function grafikTren(labels, batangData, garisData, opt){
     var pusat = x0 + lebar * (i + 0.5);
     var x = pusat - bw / 2;
     s += '<path d="' + batang(x.toFixed(1), (y1 - h).toFixed(1), bw.toFixed(1), h.toFixed(1), 5)
-      +  '" fill="' + (opt.warnaBatang || '#1F4E79') + '"><title>' + esc(labels[i]) + ': ' + opt.judulBatang(v) + '</title></path>';
+      +  '" fill="' + (opt.warnaBatang || '#314745') + '"><title>' + esc(labels[i]) + ': ' + opt.judulBatang(v) + '</title></path>';
     if (v > 0 && n <= 16) s += labelNilaiBatang(ringkas(v), pusat, y1 - h);
     if (i % lompat === 0) s += labelX(labels[i], pusat, H - 16, false);
   });
@@ -1464,7 +1552,7 @@ function grafikPareto(items){
   var n = items.length || 1, lebar = (x1 - x0) / n, bw = Math.min(34, lebar * 0.6);
   var jml = total(items, function(x){ return x.v; }) || 1;
   var sk = skala(items.length ? items[0].v : 1);
-  var id = uid(), kum = 0, pts = [];
+  var id = uid(), kum = 0, pts = [], angka = '';
 
   var s = svgBuka(W, H, 320) + '<defs>' + gradasi(id, '#8C3B34') + '</defs>'
         + sumbuY(x0, x1, y0, y1, sk, ringkas);
@@ -1473,7 +1561,7 @@ function grafikPareto(items){
     var h = (it.v / sk.max) * (y1 - y0), cx = x0 + lebar * (i + 0.5);
     s += '<path d="' + batang((cx - bw/2).toFixed(1), (y1 - h).toFixed(1), bw.toFixed(1), h.toFixed(1), 5)
       +  '" fill="#8C3B34"><title>' + esc(it.k) + ': ' + M().fmt(it.v) + '</title></path>';
-    if (it.v > 0) s += labelNilaiBatang(ringkas(it.v), cx, y1 - h);
+    if (it.v > 0) angka += labelNilaiBatang(ringkas(it.v), cx, y1 - h);
     s += labelX(it.k, cx + 4, y1 + 14, true);
     kum += it.v;
     pts.push([cx, y1 - (kum / jml) * (y1 - y0)]);
@@ -1492,7 +1580,7 @@ function grafikPareto(items){
     s += '<text x="' + (x1 + 8) + '" y="' + (y + 3.5).toFixed(1) + '" fill="var(--axis)" font-size="13">'
       +  (i * 25) + '%</text>';
   }
-  return s + '</svg>';
+  return s + '<g style="paint-order:stroke;stroke:#fff;stroke-width:4px">' + angka + '</g></svg>';
 }
 
 /* ---- 3.5.3 Batang berkelompok (perbandingan tahun) ---- */
@@ -1664,7 +1752,7 @@ document.addEventListener('keydown', function (e) {
 /** Susunan empat baris: KPI, sorotan, dua baris grafik. */
 function layarPenuh(rows, years, banyakTahun) {
   var atas = kartu('Tren ' + M().nama + ' per Bulan', '', grafikTrenBulanan(rows),
-        legenda([{ c: '#1F4E79', n: M().nama }, { c: '#A9762A', n: 'Nilai (Rp)' }]))
+        legenda([{ c: '#314745', n: M().nama }, { c: '#A9762A', n: 'Nilai (Rp)' }]))
     + kartu('Jenis Defect Terbanyak', '',
         grafikPareto(kelompokDefect(rows, M().get).slice(0, 8)),
         legenda([{ c: '#8C3B34', n: M().nama }, { c: '#4F6F52', n: 'Kumulatif %' }]));
@@ -1737,6 +1825,14 @@ function render(){
     /* ---- ringkasan ---- */
     + bagian('ringkasan', 'Ringkasan ' + (PRODUK || '') + ' (' + sat1 + ')')
     + blokKPI(rows, banyakTahun)
+    + '<div class="grid grid--2 grid--utama">'
+    +   kartu('Tren ' + M().nama + ' per Bulan', '',
+              grafikTrenBulanan(rows),
+              legenda([{ c:'#314745', n:M().nama + ' (' + M().unit + ')' }, { c:'#A9762A', n:'Nilai (Rp)' }]))
+    +   kartu('Jenis Defect Terbanyak', '',
+              grafikPareto(kelompokDefect(rows, M().get).slice(0, 12)),
+              legenda([{ c:'#8C3B34', n:M().nama }, { c:'#4F6F52', n:'Kumulatif %' }]))
+    + '</div>'
     + blokSorotan(rows, banyakTahun)
 
     /* ---- perbandingan plant ---- */
@@ -1769,14 +1865,6 @@ function render(){
 
     /* ---- perbandingan antar tahun ---- */
     + bagian('tahun', 'Perbandingan ' + (yrs.length ? yrs.join(' vs ') : 'Tahun'))
-    + '<div class="grid grid--2">'
-    +   kartu('Tren ' + M().nama + ' per Bulan', '',
-              grafikTrenBulanan(rows),
-              legenda([{ c:'#1F4E79', n:M().nama + ' (' + M().unit + ')' }, { c:'#A9762A', n:'Nilai (Rp)' }]))
-    +   kartu('Jenis Defect Terbanyak', '',
-              grafikPareto(kelompokDefect(rows, M().get).slice(0, 12)),
-              legenda([{ c:'#8C3B34', n:M().nama }, { c:'#4F6F52', n:'Kumulatif %' }]))
-    + '</div>'
     + kartu('Tren Reject per Bulan', 'Tiap tahun berisi jumlah (' + sat1 + '), berat, dan nilai',
             tabelTrenTahun(rows, yrs), '')
     + '<div class="grid grid--2">'
@@ -2025,6 +2113,12 @@ function pillFilter(){
 }
 function catatanKualitas(){
   var box = document.getElementById('quality');
+  box.className = RAW.kosong ? 'kosong' : '';
+  if (RAW.kosong) {
+    box.innerHTML = '<div class="alert"><b>DATA CONTOH.</b> Belum ada temuan, jadi angka di sini karangan. '
+      + 'Setelah temuan pertama disimpan, yang tampil data asli.</div>';
+    return;
+  }
   if (RAW.aplikasi) {
     box.innerHTML = '<div class="alert alert--info">Dari temuan di aplikasi ini. Yang ditolak tidak '
       + 'dihitung; status <b>CEK</b> berarti belum tervalidasi.</div>';
@@ -2127,7 +2221,7 @@ function blokKPI(rows, banyakTahun){
   var bulanTerakhir = mq.labels.length ? mq.labels[mq.labels.length - 1] : '—';
 
   var html = '<div class="kpis">'
-    + kartuKPI('&#9636;', '#1F4E79', 'Total Reject ' + (PRODUK || ''), num(q), ' ' + sat(),
+    + kartuKPI('&#9636;', '#314745', 'Total Reject ' + (PRODUK || ''), num(q), ' ' + sat(),
         num(rows.length) + ' kejadian · ' + bulanTerakhir, mq.vals, pillDelta(akhir(mq.vals), sebelum(mq.vals)))
     + kartuKPI('&#9670;', '#A9762A', 'Total Berat', num(kg, 1), ' kg',
         'Rata-rata ' + num(kg / (rows.length || 1), 1) + ' kg/kejadian', mk.vals,
@@ -2157,7 +2251,7 @@ function blokSorotan(rows, banyakTahun){
   if (mq.vals.length) {
     var t = 0;
     mq.vals.forEach(function(v, i){ if (v > mq.vals[t]) t = i; });
-    poin.push(['#1F4E79', 'Bulan tertinggi <b>' + mq.labels[t] + '</b> dengan <b>' + num(mq.vals[t])
+    poin.push(['#314745', 'Bulan tertinggi <b>' + mq.labels[t] + '</b> dengan <b>' + num(mq.vals[t])
       + ' ' + sat() + '</b> (' + num(persen(mq.vals[t], q), 1) + '% dari periode ini).']);
   }
   /* Catatan per plant: satu baris untuk tiap plant, isinya jumlah, porsi,
