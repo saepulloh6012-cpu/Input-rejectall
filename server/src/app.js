@@ -106,16 +106,20 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       if (!user) { await redis.multi().incr(key).expire(key, 900).exec(); throw new Fail(401, 'Nama atau kata sandi salah'); }
       await redis.del(key);
       const token = randomBytes(32).toString('hex');
-      await redis.set('session:' + token, user.nama, { EX: TTL });
+      await redis.multi().set('session:' + token, user.nama, { EX: TTL }).sAdd('sessions:' + user.nama, token).expire('sessions:' + user.nama, TTL).exec();
       return { ...user, token };
     }],
     ['POST', /^\/logout$/, async req => { await redis.del('session:' + (await auth(req)).token); return {}; }],
     ['POST', /^\/password$/, async req => {
-      need((await auth(req)).peran === 'Admin', 403, 'Khusus Admin');
+      const admin = await auth(req);
+      need(admin.peran === 'Admin', 403, 'Khusus Admin');
       const { nama, password } = await json(req, 2000);
       need(await findUser(nama), 400, 'User belum ada di server. Simpan daftar user dulu.');
       need(String(password || '').length >= 8, 400, 'Kata sandi minimal 8 karakter');
       await pool.query('INSERT INTO passwords VALUES ($1,$2) ON CONFLICT (nama) DO UPDATE SET hash=$2', [nama, await hash(password)]);
+      // sandi diganti: semua sesi lama user itu dicabut (kecuali sesi yang sedang dipakai)
+      const lama = (await redis.sMembers('sessions:' + nama)).filter(t => t !== admin.token);
+      if (lama.length) await redis.multi().del(lama.map(t => 'session:' + t)).sRem('sessions:' + nama, lama).exec();
       return {};
     }],
     ['GET', /^\/master$/, async (req, _, url) => {

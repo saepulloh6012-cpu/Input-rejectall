@@ -27,7 +27,7 @@ export const asalList = (m: Master) => [...new Set(defs(m).map(x => x[0]))];
 export const kategoriList = (m: Master, asal: string, jenis: string) =>
   asal === 'Antar Site' ? ['Handling Antar Site']
     : [...new Set(lines(m.kategori).map(cols).filter(a => a[0] && (!a[1] || a[1] === 'Semua' || a[1] === jenis)).map(a => a[0]))];
-export const users = (m: Master): User[] => lines(m.users).map(l => { const [nama, peran, plant] = l.split('|'); return { nama, peran: peran as Role, plant }; }).filter(u => u.nama);
+export const users = (m: Master): User[] => lines(m.users).map(l => { const [nama, peran, plant] = cols(l); return { nama, peran: peran as Role, plant }; }).filter(u => u.nama);
 
 export function nilai(m: Master, f: Pick<Form, 'plant' | 'jenis' | 'item' | 'qty'>) {
   const x = items(m, f.plant, f.jenis).find(a => a[1] === f.item) || [];

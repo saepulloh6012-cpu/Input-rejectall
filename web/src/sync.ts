@@ -115,8 +115,11 @@ export function sync() {
 export async function enqueue(op: Op) {
   if (!ONLINE_MODE) return;
   const d = await db;
-  if (op.t === 'master' && (await d.getAll('outbox')).some(o => o.t === 'master' && o.by === op.by && !o.error)) return;
-  await d.add('outbox', op);
+  const tx = d.transaction('outbox', 'readwrite');
+  // Antrian master lama diganti, bukan dilewati: bisa saja sedang dikirim dengan isi sebelum perubahan ini.
+  if (op.t === 'master') for (let c = await tx.store.openCursor(); c; c = await c.continue()) if (c.value.t === 'master' && c.value.by === op.by) await c.delete();
+  await tx.store.add(op);
+  await tx.done;
 }
 
 /** Unggah data lama di HP ini ke server (khusus Admin). */

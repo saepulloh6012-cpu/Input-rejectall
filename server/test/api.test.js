@@ -57,6 +57,15 @@ test('API: hak akses, alur validasi, sinkron, foto', async t => {
   assert.equal((await call(admin, 'POST', st, { status: 'Tervalidasi' })).status, 200);
   assert.equal((await call(budi, 'GET', `/records?since=${got.rev}`)).body.rows[0].status, 'Tervalidasi');
 
+  // ganti sandi mencabut sesi lama user itu saja
+  const budi2 = await login('Budi', 'sandi-Budi-1');
+  assert.equal((await call(admin, 'POST', '/password', { nama: 'Budi', password: 'sandi-Budi-1' })).status, 200);
+  for (const t of [budi, budi2]) assert.equal((await call(t, 'GET', '/records')).status, 401);
+  assert.equal((await call(spvC, 'GET', '/records')).status, 200);
+  const own = 'rahasia-admin';
+  assert.equal((await call(admin, 'POST', '/password', { nama: 'Admin', password: own })).status, 200);
+  assert.equal((await call(admin, 'GET', '/records')).status, 200);
+
   // user yang dihapus kehilangan akses; percobaan sandi dibatasi
   await call(admin, 'PUT', '/master', { master: { ...m, users: users.replace('Sari|PIC|Plant Lemah Abang\n', '') }, version: 1 });
   assert.equal((await call(sari, 'GET', '/records')).status, 401);

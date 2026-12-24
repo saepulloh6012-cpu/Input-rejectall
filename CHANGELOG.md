@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-24: Ganti sandi mencabut sesi lama user; perubahan master saat sinkronisasi berjalan tidak lagi hilang; spasi di daftar user diabaikan.
+
 - 2026-12-24: Tampilan Dashboard dirapikan untuk desktop dan HP; grafik tren dan defect naik ke bagian ringkasan; warna mengikuti aplikasi.
 
 - 2026-12-24: Dashboard menampilkan data contoh berlabel selama belum ada temuan.
