@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-24: View database `rekap_temuan` dengan 28 kolom yang sama dengan sheet rekap.
+
 - 2026-12-24: Tabel dan CSV mengikuti 28 kolom sheet rekap; tombol Unduh CSV; jenis Pipa Retail; tonase disimpan sampai gram.
 
 - 2026-12-24: Form input dilipat per bagian: satu terbuka, lainnya menampilkan ringkasan; tombol Lanjut.

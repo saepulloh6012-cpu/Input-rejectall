@@ -72,3 +72,24 @@ test('API: hak akses, alur validasi, sinkron, foto', async t => {
   for (let i = 0; i < 10; i++) await login('Budi', 'salah');
   assert.equal((await call(null, 'POST', '/login', { nama: 'Budi', password: 'sandi-Budi-1' })).status, 429);
 });
+
+test('view rekap_temuan sama dengan kolom sheet', async () => {
+  const pg = (await import('pg')).default;
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../../web/src/domain.ts', import.meta.url), 'utf8');
+  const sheet = [...src.match(/export const SHEET = \[(.*)\];/)[1].matchAll(/'([^']*)'/g)].map(x => x[1]);
+  const c = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await c.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query(`INSERT INTO records VALUES ('abcd1234-ef', 'Plant Cibitung', 'x', 'Menunggu SPV', 0, $1)`,
+      [{ tgl: '2026-12-23', jenis: 'Pipa Retail', qty: '2', tonase: '0,00632', harga: '10.000', total: '20.000' }]);
+    const q = await c.query(`SELECT * FROM rekap_temuan WHERE "ID_Temuan" = 'Pipa Retail-abcd1234'`);
+    assert.deepEqual(q.fields.map(f => f.name), sheet);
+    const r = q.rows[0];
+    assert.deepEqual([r.Week, r['Tanggal temuan'], r.Uom, +r.Berat, +r['Total Berat'], +r['Total Harga']], ['Minggu Keempat (Week 4)', '12/23/2026', 'BTG', 3.16, 6.32, 20000]);
+  } finally {
+    await c.query('ROLLBACK');
+    await c.end();
+  }
+});
