@@ -1,6 +1,6 @@
 import { Fragment, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { db, getPhoto, restore, type LocalRec } from '../db';
-import { barisSheet, fmt, isBox, num, SHEET, STATUS, toCsv, type Status, type User } from '../domain';
+import { barisSheet, fmt, isBox, num, SHEET, STATUS, toCsv, uom, type Status, type User } from '../domain';
 import { api, enqueue, ONLINE_MODE } from '../sync';
 import { hapusDummy, isDummy, isiDummy } from '../dummy';
 
@@ -219,7 +219,7 @@ const Card = memo(function Card({ r, user, onChanged }: { r: LocalRec; user: Use
       {r.asalplant && <p>Dari {r.asalplant}. No. SJ: {r.nosj || '-'}. Kirim: {r.tglkirim || '-'}. Sampai: {r.tglsampai || '-'}</p>}
       <p>{r.asal}: {r.defect} ({r.kategori || '-'})</p>
       <div className="nums">
-        {[['Qty', r.qty + ' pcs'], ['Tonase', (r.tonase || '0') + ' ton'], ['Nilai', 'Rp ' + (r.total || '0')]].map(([t, v]) => <div key={t}><small>{t}</small><b>{v}</b></div>)}
+        {[['Qty', r.qty + ' ' + uom(r.jenis)], ['Tonase', (r.tonase || '0') + ' ton'], ['Nilai', 'Rp ' + (r.total || '0')]].map(([t, v]) => <div key={t}><small>{t}</small><b>{v}</b></div>)}
       </div>
       <details>
         <summary>Detail dan bukti</summary>

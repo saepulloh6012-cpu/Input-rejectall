@@ -18,6 +18,8 @@ export type User = { nama: string; peran: Role; plant: string };
 export const lines = (s?: string) => (s || '').split('\n').map(x => x.trim()).filter(Boolean);
 const cols = (s: string) => s.split('|').map(x => x.trim());
 export const isBox = (j: string) => j.startsWith('Fitting');
+/** Satuan: fitting dihitung per boks (BX), lainnya batang. */
+export const uom = (j: string) => (isBox(j || '') ? 'BX' : 'BTG');
 export const tanpaLok = (f: Form) => isBox(f.jenis) || f.asal === 'Antar Site';
 export const qtyOk = (v: string) => Number.isInteger(+v) && +v > 0;
 
@@ -57,7 +59,7 @@ export function barisSheet(r: Rec & { hasFoto?: boolean }): string[] {
   const kg = num(r.tonase) * 1000;
   return [
     r.id > 1e11 ? tglSheet(new Date(+dibuat - dibuat.getTimezoneOffset() * 6e4).toISOString()) : '', minggu(r.tgl), r.plant, r.asalplant, tglSheet(r.tgl), r.pic,
-    r.jenis, isBox(r.jenis || '') ? 'PCS' : 'BTG', r.scan, r.boxid || '0', r.artikel, r.item,
+    r.jenis, uom(r.jenis), r.scan, r.boxid || '0', r.artikel, r.item,
     kg && +r.qty ? angkaSheet(kg / +r.qty) : '', kg ? angkaSheet(kg) : '', r.asal, r.defect, r.kategori, r.qty, r.rak, r.tumpak,
     r.hasFoto ? 'Ada foto' : '', r.warna, r.harga ? String(num(r.harga)) : '', String(num(r.total)), r.nosj, tglSheet(r.tglkirim), tglSheet(r.tglsampai),
     `${r.jenis}-${r.uid.replace(/-/g, '').slice(0, 8)}`,

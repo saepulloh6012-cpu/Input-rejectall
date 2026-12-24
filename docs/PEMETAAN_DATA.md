@@ -14,7 +14,7 @@ Status: ✅ ada · ⚙️ dihitung otomatis · ⚠️ belum penuh
 | 5 | Tanggal temuan | data.tgl | wajib, MM/DD/YYYY | ✅ |
 | 6 | Nama yang menemukan | data.pic | wajib | ✅ |
 | 7 | Jenis item | data.jenis | wajib | ✅ |
-| 8 | Uom | data.jenis | Fitting = PCS, lainnya BTG (perlu dikonfirmasi) | ⚙️ |
+| 8 | Uom | data.jenis | Fitting = BX, lainnya BTG | ⚙️ |
 | 9 | Scan | data.scan | hanya Fitting | ✅ |
 | 10 | Box Id | data.boxid | hanya Fitting, kosong = 0 | ✅ |
 | 11 | Article | data.artikel | hanya Fitting (dari scan) | ✅ |

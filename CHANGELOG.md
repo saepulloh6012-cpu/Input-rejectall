@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-24: Satuan Fitting memakai BX, lainnya Btg.
+
 - 2026-12-24: Week dihitung Senin–Sabtu, sama di CSV, database, dan Dashboard.
 
 - 2026-12-24: View database `rekap_temuan` dengan 28 kolom yang sama dengan sheet rekap.

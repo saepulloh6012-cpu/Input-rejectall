@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { db, type LocalRec } from '../db';
-import { asalList, defs, isBox, items, J, kategoriList, lines, newUid, nilai, P, PA, qtyOk, tanpaLok, today, type Form, type Master, type User } from '../domain';
+import { asalList, defs, isBox, items, J, kategoriList, lines, newUid, nilai, P, PA, qtyOk, tanpaLok, today, uom, type Form, type Master, type User } from '../domain';
 import { compress } from '../image';
 import { enqueue } from '../sync';
 import { dariTombol } from '../motion';
@@ -160,7 +160,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   const ringkas: Record<string, string[]> = {
     'Informasi temuan': [f.asal, f.plant, f.pic],
     Item: [f.jenis, f.item],
-    Defect: [f.defect.join(', '), f.kategori, f.defect.length ? f.qty + ' pcs' : ''],
+    Defect: [f.defect.join(', '), f.kategori, f.defect.length ? f.qty + ' ' + uom(f.jenis) : ''],
     'Nilai dan tonase': [f.total && 'Rp ' + f.total, f.tonase && f.tonase + ' ton'],
     'Lokasi dan penanda': [f.warna, f.rak, f.tumpak],
   };

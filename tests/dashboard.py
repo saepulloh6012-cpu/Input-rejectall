@@ -39,7 +39,7 @@ with sync_playwright() as p:
         ev('n=>setProduk(n)', produk)
         satuan = ev('sat()')
         assert f'"Jumlah ({satuan})"' in csv()[1] or f'Jumlah ({satuan})' in csv()[1]
-        assert satuan in pg.inner_text('#tbl thead').lower()
+        assert satuan.lower() in pg.inner_text('#tbl thead').lower()
 
     # Semua kontrol utama tidak memunculkan error
     for m in ('qty', 'kg', 'rp'):

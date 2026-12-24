@@ -787,13 +787,13 @@ var METRICS = {
 };
 function M(){
   var m = METRICS[METRIC];
-  if (METRIC === 'qty') m.unit = satuanProduk() === 'BOX' ? 'box' : 'btg';
+  if (METRIC === 'qty') m.unit = satuanProduk() === 'BX' ? 'BX' : 'btg';
   return m;
 }
 
 /** Satuan untuk kelompok produk yang sedang dilihat. */
 /** Satuan singkat untuk angka: btg atau box. */
-function sat(){ return satuanProduk() === 'BOX' ? 'box' : 'btg'; }
+function sat(){ return satuanProduk() === 'BX' ? 'BX' : 'btg'; }
 
 function satuanProduk(){
   var r = (RAW && RAW.rows || []).find(function (x){ return x.kel === PRODUK && x.uom; });
@@ -1002,7 +1002,7 @@ function susunData(records){
     var p = String(r.tgl || '').split('-'), box = String(r.jenis || '').indexOf('Fitting') === 0;
     var defect = String(r.defect || '');
     return {
-      kel: box ? 'Fitting' : 'Pipa', uom: box ? 'BOX' : 'BTG',
+      kel: box ? 'Fitting' : 'Pipa', uom: box ? 'BX' : 'BTG',
       plant: r.plant, pAsal: r.asalplant || '(kosong)', sj: r.nosj || '',
       hari: (r.tglkirim && r.tglsampai) ? Math.round((new Date(r.tglsampai) - new Date(r.tglkirim)) / 864e5) : null,
       kirim: r.tglkirim || '', sampai: r.tglsampai || '',
@@ -1053,7 +1053,7 @@ function dataContoh(){
         var lamaJalan = 1 + Math.floor(acak() * 4);
         var fit = acak() < 0.3;                 // sekitar 30% baris fitting
         rows.push({
-          kel: fit ? 'Fitting' : 'Pipa', uom: fit ? 'BOX' : 'BTG',
+          kel: fit ? 'Fitting' : 'Pipa', uom: fit ? 'BX' : 'BTG',
           plant:plantIni,
           pAsal: asalR === 'Antar Site' ? plantLain : '(kosong)',
           sj: asalR === 'Antar Site' ? ('SJ-' + (1000 + Math.floor(acak() * 900))) : '',
@@ -2542,7 +2542,7 @@ function isiTabel(){
   KOLOM.forEach(function(c){
     var angka = ['qty','kg','rp'].indexOf(c[0]) >= 0;
     h += '<th class="' + (angka ? 'is-num' : '') + '" onclick="urutkan(&quot;' + c[0] + '&quot;)">'
-      +  (c[0] === 'qty' ? (sat() === 'box' ? 'Box' : 'Btg') : c[1]) + (SORT.key === c[0] ? (SORT.dir === -1 ? ' &#8595;' : ' &#8593;') : '') + '</th>';
+      +  (c[0] === 'qty' ? (sat() === 'BX' ? 'BX' : 'Btg') : c[1]) + (SORT.key === c[0] ? (SORT.dir === -1 ? ' &#8595;' : ' &#8593;') : '') + '</th>';
   });
   h += '<th>Status</th></tr></thead><tbody>';
   tampil.forEach(function(r){

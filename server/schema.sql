@@ -35,7 +35,7 @@ SELECT
   plant AS "Lokasi temuan", data->>'asalplant' AS "Asal Plant",
   substr(tgl, 6, 2) || '/' || substr(tgl, 9, 2) || '/' || substr(tgl, 1, 4) AS "Tanggal temuan",
   data->>'pic' AS "Nama yang menemukan", data->>'jenis' AS "Jenis item",
-  CASE WHEN data->>'jenis' LIKE 'Fitting%' THEN 'PCS' ELSE 'BTG' END AS "Uom",
+  CASE WHEN data->>'jenis' LIKE 'Fitting%' THEN 'BX' ELSE 'BTG' END AS "Uom",
   data->>'scan' AS "Scan", COALESCE(NULLIF(data->>'boxid', ''), '0') AS "Box Id", data->>'artikel' AS "Article", data->>'item' AS "Nama Item",
   round(kg / qty, 3) AS "Berat", round(kg, 3) AS "Total Berat",
   data->>'asal' AS "Asal reject", data->>'defect' AS "Jenis defect", data->>'kategori' AS "category defect",
