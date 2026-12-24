@@ -9,5 +9,9 @@ export default function Dashboard({ records, plant }: { records: LocalRec[]; pla
     // muat ulang datanya saja, filter yang dipilih tetap
     (ref.current?.contentWindow as (Window & { reload?: (force: boolean) => void }) | null)?.reload?.(true);
   }, [records]);
-  return <iframe ref={ref} name={plant} id="dash" title="Dashboard" src={`${import.meta.env.BASE_URL}dashboard.html#app`} allowFullScreen style={{ top, height: `calc(100% - ${top}px - var(--nav))` }} />;
+  return <iframe ref={ref} name={plant} id="dash" onLoad={e => {
+    const doc = e.currentTarget.contentDocument;
+    const css = [...document.styleSheets].flatMap(s => [...s.cssRules]).filter(r => r instanceof CSSFontFaceRule).map(r => r.cssText).join('');
+    doc?.head.append(Object.assign(doc.createElement('style'), { textContent: css + ":root{--font:'Plus Jakarta Sans Variable',system-ui,sans-serif}" }));
+  }} title="Dashboard" src={`${import.meta.env.BASE_URL}dashboard.html#app`} allowFullScreen style={{ top, height: `calc(100% - ${top}px - var(--nav))` }} />;
 }

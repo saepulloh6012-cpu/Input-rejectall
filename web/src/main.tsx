@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import { migrate } from './db';
+import '@fontsource-variable/plus-jakarta-sans';
 import './styles.css';
 
 // Data dibaca dari IndexedDB, jadi query harus jalan juga saat offline

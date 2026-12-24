@@ -185,3 +185,44 @@ nav button.on svg{background:#e3e9e8}
 .tbl tr>:first-child{position:sticky;left:0;max-width:180px;overflow:hidden;text-overflow:ellipsis;border-right:1px solid #e5e9e8}
 .tbl thead th:first-child{z-index:2}.tbl .n{text-align:right}
 @media(min-width:900px){#list>.mode,#list>.tbl{grid-column:1/-1;margin:0}}
+/* ===== Tema enterprise ===== */
+:root{--head:#213a37;--accent:#213a37;--fg:#15211f;--mut:#5c6b68;--line:#d9dfdd;--hair:#e7ebea;--brass:#b08d57;--lift:0 1px 2px #10201d0a,0 8px 24px -12px #10201d1f}
+body,input,textarea,select,button,h1,#akun{font-family:'Plus Jakarta Sans Variable',system-ui,sans-serif}
+body{background:#f5f6f6;color:var(--fg);-webkit-font-smoothing:antialiased}
+header{background:#ffffffeb;backdrop-filter:blur(12px);color:var(--fg);border-bottom:1px solid var(--hair)}
+h1{font-size:19px;font-weight:700;letter-spacing:-.02em}#ctx{color:var(--mut)}
+#akun{background:#f5f6f6;color:var(--fg);border:1px solid var(--line)}header :focus-visible{outline-color:var(--head)}
+.blk,.card,.stat div,.empty,.tbl,.login{border:1px solid var(--hair);border-radius:16px;box-shadow:var(--lift);background:#fff}
+.blk{padding:18px 16px}.sec{font-size:16px;font-weight:700;letter-spacing:-.015em}
+label,.lb{font-size:13px;font-weight:600;color:#33413e}
+input,textarea,select,button,.cam{border-radius:12px}
+input,textarea,select,.fld,.seg button,.pick button{border:1px solid var(--line)}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--head);box-shadow:0 0 0 4px #213a371f}
+.seg button.on,.pick button.on,.tabs button.on,.chips .on,.mode .on{background:var(--head);border-color:var(--head);color:#fff}
+.go,.bar .save,.act .ok,.empty button{background:var(--head);border-color:var(--head);font-weight:600;box-shadow:0 6px 16px -8px #213a37b3}
+.cam{border:1px dashed #b7c2bf;background:#fafbfb}.row .cam{background:var(--head)}
+.qty button{background:#f5f6f6}
+.prog progress::-webkit-progress-value{background:var(--brass)}.prog progress::-moz-progress-bar{background:var(--brass)}
+.bar{background:#fffffff2;backdrop-filter:blur(12px);border-top:1px solid var(--hair)}
+.card[data-s]{border-left:1px solid var(--hair)}
+.badge::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px}
+.nums div{background:#f7f8f8;border-radius:10px}.nums b{font-weight:700;letter-spacing:-.01em}
+.chips button{background:#fff;border-color:var(--hair);font-weight:500}.mode{background:#e9edec;padding:4px;border-radius:14px;width:max-content;gap:4px}.mode button{border:0;background:none;min-height:40px;font-size:14px;font-weight:600}
+.tabs{background:#e9edec}.tabs button.on{box-shadow:none}
+.tbl thead th{background:#f7f8f8;color:var(--mut);font-weight:600}
+nav{background:#fffffff2;backdrop-filter:blur(12px);box-shadow:none;border-top:1px solid var(--hair)}
+nav button{font-weight:600}nav button.on{color:var(--head)}nav button.on svg{background:var(--head);color:#fff}
+dialog{border-radius:24px 24px 0 0}
+@media(max-width:899px){main{padding-left:14px;padding-right:14px}.seg button{min-width:96px}}
+@media(min-width:900px){
+  body{--side:232px}
+  nav{background:#172927;border:0;padding:0 14px 14px}
+  nav::before{content:"Temuan Reject";color:#fff;font-weight:700;font-size:16px;letter-spacing:-.01em;padding:22px 10px 24px}
+  nav button{color:#b6c6c2;min-height:46px}
+  nav button.on,nav button.on:hover{background:#ffffff14;color:#fff;box-shadow:inset 3px 0 0 var(--brass)}
+  nav button.on svg{background:none;color:var(--brass)}
+  nav button:not(.on):hover{background:#ffffff0a;color:#fff}
+  #p0 .blk{padding:24px}
+  dialog{border-radius:18px}
+  .mode{margin:0}
+}
