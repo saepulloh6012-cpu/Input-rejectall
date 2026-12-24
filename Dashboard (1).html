@@ -981,7 +981,10 @@ function dataAplikasi(){
       var db = buka.result;
       var minta = db.transaction('records').objectStore('records').getAll();
       minta.onerror = function (){ db.close(); gagal(minta.error); };
-      minta.onsuccess = function (){ db.close(); ok(minta.result.length ? susunData(minta.result)
+      minta.onsuccess = function (){ db.close();
+        var plant = window.name;   // diisi aplikasi untuk SPV: hanya plant-nya, tanpa data contoh
+        if (plant) return ok(susunData(minta.result.filter(function (r){ return r.plant === plant; })));
+        ok(minta.result.length ? susunData(minta.result)
         // belum ada temuan: tampilkan contoh (hanya di layar, tidak disimpan)
         : Object.assign(dataContoh(), { aplikasi:true, kosong:true })); };
     };

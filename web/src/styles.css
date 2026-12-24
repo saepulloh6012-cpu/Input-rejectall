@@ -176,3 +176,12 @@ nav button.on svg{background:#e3e9e8}
   #toast{left:auto;right:24px;margin:0;width:360px}
   #dash{left:var(--side);width:calc(100% - var(--side))}
 }
+/* ===== Tampilan tabel (Admin, SPV) ===== */
+.mode{display:flex;gap:6px;margin-top:10px}.mode button{min-height:44px;padding:6px 18px}.mode .on{background:var(--head);border-color:var(--head);color:#fff}
+.tbl{overflow:auto;max-height:65dvh;margin-top:12px;background:#fff;border:1px solid #dde2e1;border-radius:12px}
+.tbl table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;white-space:nowrap}
+.tbl th,.tbl td{padding:9px 12px;text-align:left;border-bottom:1px solid #e5e9e8;background:#fff}
+.tbl thead th{position:sticky;top:0;z-index:1;background:#eef1f0}
+.tbl tr>:first-child{position:sticky;left:0;max-width:180px;overflow:hidden;text-overflow:ellipsis;border-right:1px solid #e5e9e8}
+.tbl thead th:first-child{z-index:2}.tbl .n{text-align:right}
+@media(min-width:900px){#list>.mode,#list>.tbl{grid-column:1/-1;margin:0}}

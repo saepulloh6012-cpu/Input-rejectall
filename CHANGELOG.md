@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-24: Admin dan SPV bisa melihat temuan dalam bentuk tabel; SPV mendapat Dashboard khusus plant-nya.
+
 - 2026-12-24: Dashboard interaktif: klik angka, grafik, atau baris tabel untuk melihat daftar item dan rinciannya.
 
 - 2026-12-24: Tampilan responsif: menu samping dan kolom ganda di desktop, kartu lebih rapi di HP.

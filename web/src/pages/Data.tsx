@@ -21,6 +21,9 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   const jumlah = useMemo(() => records.reduce((n, r) => ({ ...n, [r.status]: (n[r.status] || 0) + 1 }), {} as Record<string, number>), [records]);
   const csvText = useMemo(() => (csv ? toCsv(list) : ''), [csv, list]);
   const disaring = filter !== 'Semua' || !!kc;
+  const bisaTabel = user.peran === 'Admin' || user.peran === 'SPV';
+  const [tabel, setTabel] = useState(() => { try { return localStorage.getItem('tampilan') === 'tabel'; } catch { return false; } });
+  const pilih = (t: boolean) => { setTabel(t); try { localStorage.setItem('tampilan', t ? 'tabel' : 'kartu'); } catch { /* pilihan tidak diingat */ } };
 
   return (
     <section id="p1">
@@ -30,7 +33,14 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
         <div className="chips">
           {['Semua', ...STATUS].map(n => <button key={n} className={n === filter ? 'on' : ''} onClick={() => { setFilter(n); setLimit(PAGE); }}>{n} ({n === 'Semua' ? records.length : jumlah[n] || 0})</button>)}
         </div>
-        {list.slice(0, limit).map(r => <Card key={r.uid} r={r} user={user} onChanged={onChanged} />)}
+        {bisaTabel && (
+          <div className="mode" role="group" aria-label="Tampilan">
+            {[false, true].map(x => <button key={String(x)} aria-pressed={tabel === x} className={tabel === x ? 'on' : ''} onClick={() => pilih(x)}>{x ? 'Tabel' : 'Kartu'}</button>)}
+          </div>
+        )}
+        {bisaTabel && tabel
+          ? list.length > 0 && <Tabel rows={list.slice(0, limit)} />
+          : list.slice(0, limit).map(r => <Card key={r.uid} r={r} user={user} onChanged={onChanged} />)}
         {list.length > limit && <button className="go" onClick={() => setLimit(limit + PAGE)}>Muat lagi ({list.length - limit})</button>}
         {!list.length && (
           <div className="empty">
@@ -71,6 +81,26 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
         </details>
       ) : null}
     </section>
+  );
+}
+
+const KOLOM = ['Item', 'Tanggal', 'Plant', 'Asal reject', 'Defect', 'Kategori', 'Qty', 'Nilai (Rp)', 'Tonase', 'PIC', 'Status'];
+function Tabel({ rows }: { rows: LocalRec[] }) {
+  return (
+    <div className="tbl" tabIndex={0} role="region" aria-label="Tabel temuan">
+      <table>
+        <thead><tr>{KOLOM.map(k => <th key={k}>{k}</th>)}</tr></thead>
+        <tbody>
+          {rows.map(r => (
+            <tr key={r.uid}>
+              <th scope="row">{r.item}</th><td>{r.tgl}</td><td>{r.plant}</td><td>{r.asal}</td><td>{r.defect}</td><td>{r.kategori}</td>
+              <td className="n">{r.qty}</td><td className="n">{r.total || '0'}</td><td className="n">{r.tonase || '0'}</td><td>{r.oleh || r.pic}</td>
+              <td><span className={'badge s' + r.status.replace(/ /g, '')}>{r.status}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

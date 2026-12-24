@@ -9,7 +9,7 @@ const Data = lazy(() => import('./pages/Data'));
 const Setting = lazy(() => import('./pages/Setting'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 
-const BOLEH: Record<Role, number[]> = { PIC: [0, 1], SPV: [1], Admin: [1, 2, 3], Manager: [3, 1] };
+const BOLEH: Record<Role, number[]> = { PIC: [0, 1], SPV: [1, 3], Admin: [1, 2, 3], Manager: [3, 1] };
 const TABS = [
   ['Input', 'Input temuan', 'M12 5v14M5 12h14'],
   ['Data', 'Data temuan', 'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5'],
@@ -84,7 +84,7 @@ export default function App() {
           {aktif === 1 && <Data key={user.nama} records={terlihat} user={user} onChanged={changed} onInput={() => go(0)} />}
           {aktif === 2 && <Setting master={master} user={user} onSaved={changed}
             setPassword={session ? (nama, password) => api('/password', { method: 'POST', body: JSON.stringify({ nama, password }) }) : undefined} />}
-          {aktif === 3 && <Dashboard records={records} />}
+          {aktif === 3 && <Dashboard key={user.nama} records={records} plant={user.peran === 'SPV' ? user.plant : ''} />}
         </Suspense>
       </main>
       <nav aria-label="Menu utama" hidden={boleh.length < 2}>
