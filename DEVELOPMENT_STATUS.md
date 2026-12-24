@@ -1,13 +1,16 @@
 # Status pengembangan
 
-## Keterbatasan yang diketahui
+Versi 2.0.0 di branch `v2`; `main` masih versi HTML.
 
-- Peran hanya dipilih dari dropdown. Ini bukan kontrol akses: siapa pun bisa memilih Admin.
-- Data hanya ada di satu perangkat; validasi SPV/Admin tidak bisa dilakukan dari HP lain.
-- Kuota localStorage terbatas (umumnya sekitar 5 MB), sehingga foto akan memenuhinya.
-- Scan barcode dari foto bergantung pada `BarcodeDetector` (tidak tersedia di semua browser).
-- Master bawaan masih data contoh.
+## Belum selesai
+- [ ] Deploy ke hosting dan gabungkan `v2` ke `main`
+- [ ] Project Supabase: terapkan migrasi, Auth, Storage foto, ganti `repo.ts` (dengan antrean sinkronisasi offline)
+- [ ] Paginasi server dan agregasi dashboard di database
+- [ ] CI GitHub Actions
+- [ ] Isi master asli (bawaan masih contoh)
 
-## Langkah berikutnya yang disarankan
-
-Backend Supabase (Auth, PostgreSQL dengan RLS, Storage untuk foto).
+## Keterbatasan
+- Peran dipilih dari dropdown; bukan kontrol akses.
+- Data per perangkat.
+- Scan barcode dari foto butuh `BarcodeDetector`.
+- Redis belum diperlukan.

@@ -1,11 +1,18 @@
 # Input-rejectall
 
-Form temuan reject pipa dan fitting per plant. Satu file HTML, tanpa build: buka `form-reject_versi_4.html` di browser.
+PWA input temuan reject pipa dan fitting per plant (React, TypeScript, Vite, TanStack Query, IndexedDB).
 
-Peran: PIC (input), SPV (validasi tahap 1), Admin (validasi tahap 2 dan master data), Manager (dashboard).
+```bash
+npm install
+npm run dev       # pengembangan
+npm test          # unit
+npm run test:db   # RLS PostgreSQL (PGlite)
+npm run build && npm run test:e2e   # butuh Python Playwright + Chromium
+```
 
-Data disimpan di `localStorage` perangkat. Belum ada server, login, atau sinkronisasi antar HP.
+Peran: PIC (input), SPV (validasi 1), Admin (validasi 2, master), Manager (dashboard).
+Data hanya di perangkat; belum ada login atau sinkronisasi.
 
-Tes: `python3 tests/smoke.py` (butuh Playwright dan Chromium).
+`form-reject_versi_4.html` adalah versi lama, disimpan sebagai cadangan (tes: `python3 tests/smoke.py`).
 
-Dokumen lain: [ARCHITECTURE.md](ARCHITECTURE.md), [CHANGELOG.md](CHANGELOG.md), [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
+Lanjutkan dari [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) dan [ARCHITECTURE.md](ARCHITECTURE.md).
