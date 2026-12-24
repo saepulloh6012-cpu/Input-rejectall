@@ -26,6 +26,7 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   const [periode, setPeriode] = useState(0);
   const [plant, setPlant] = useState('');
   const [urut, setUrut] = useState<Urut>({ k: 'tgl', arah: -1 });
+  const [contoh, setContoh] = useState(150);
   const [kolom, setKolom] = useState<Record<number, string>>({}); // filter per kolom di tabel, seperti Excel
   const kolomTunda = useDeferredValue(kolom);
   const [csv, setCsv] = useState(false);
@@ -125,10 +126,11 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
       {!ONLINE_MODE && (
         <details>
           <summary>Data contoh (dummy)</summary>
-          <p>150 temuan karangan untuk mencoba tampilan. Bisa dihapus tanpa menyentuh data asli.</p>
+          <p>Temuan karangan untuk mencoba tampilan. Bisa dihapus tanpa menyentuh data asli.</p>
+          {!records.some(isDummy) && <select aria-label="Jumlah data contoh" value={contoh} onChange={e => setContoh(+e.target.value)}>{[150, 1000, 5000].map(n => <option key={n} value={n}>{fmt(n)} temuan</option>)}</select>}
           {records.some(isDummy)
             ? <button className="go" onClick={async () => { await hapusDummy(); onChanged(); }}>Hapus data contoh</button>
-            : <button className="go" onClick={async () => { await isiDummy(); onChanged(); }}>Isi data contoh</button>}
+            : <button className="go" onClick={async () => { await isiDummy(contoh); onChanged(); }}>Isi data contoh</button>}
         </details>
       )}
       {!ONLINE_MODE || user.peran === 'Admin' ? (

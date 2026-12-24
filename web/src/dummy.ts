@@ -6,6 +6,7 @@ export const isDummy = (r: { uid: string }) => r.uid.startsWith('dummy-');
 const ITEMS = [ // nama, jenis, harga, berat kg
   ['CONTOH Pipa AW 1/2" 4M', 'Pipa Standart', 10000, 0.62], ['CONTOH Pipa AW 2" 4M', 'Pipa Standart', 63000, 3.7],
   ['CONTOH Pipa AW 3" 4M', 'Pipa Standart', 124000, 7.5], ['CONTOH Pipa D 4" 4M', 'Pipa Project', 69000, 4.4],
+  ['CONTOH Pipa AW 1 1/2 inci 4M', 'Pipa Retail', 38000, 3.16],
   ['CONTOH Pipa HDPE 63mm', 'HDPE', 88000, 5.1], ['CONTOH Fitting Elbow 2"', 'Fitting', 45000, 2.4],
   ['CONTOH Fitting Tee 1"', 'Fitting', 30000, 1.8],
 ] as const;
@@ -34,14 +35,16 @@ export function buatDummy(jumlah = 150, kini = new Date()): LocalRec[] {
       qty: String(qty), harga: fmt(harga), total: fmt(harga * qty), tonase: fmt((berat * qty) / 1000),
       warna: fitting || antar ? '' : pilih(['CONTOH Merah', 'CONTOH Biru']), rak: fitting || antar ? '' : `CONTOH Rak A-0${1 + acak(4)}`,
       asalplant: antar ? P[1 - p] : '', nosj: antar ? `SJ-${1000 + acak(9000)}` : '', tglkirim: antar ? tgl : '', tglsampai: antar ? tgl : '',
-      scan: '', boxid: '', artikel: '', tumpak: '',
+      tumpak: fitting || antar ? '' : String(1000 + acak(9000)),
+      boxid: fitting ? `BOX-${10000 + i}` : '', artikel: fitting ? `ART-${item.includes('Tee') ? 'T100' : 'E200'}` : '',
+      scan: fitting ? `BOX-${10000 + i}|ART-${item.includes('Tee') ? 'T100' : 'E200'}` : '',
     };
   });
 }
 
-export async function isiDummy() {
+export async function isiDummy(jumlah = 150) {
   const tx = (await db).transaction('records', 'readwrite');
-  const rows = buatDummy();
+  const rows = buatDummy(jumlah);
   rows.forEach(r => tx.store.put(r));
   await tx.done;
   return rows.length;
