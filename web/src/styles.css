@@ -264,3 +264,26 @@ section.lipat:last-of-type .lanjut{visibility:hidden;height:0;min-height:0;margi
   #p0 .blk.lipat{padding:0}.lipat>.sec>button{padding:14px 24px}.lipat>.isi>div{padding:0 24px}
 }
 .tbl thead button:disabled{opacity:1;cursor:default}
+/* ===== Tabel ala lembar kerja ===== */
+.lembar{margin-top:12px}.lembar .tbl{margin:0;border-radius:0 0 8px 8px;border:1px solid #cfd6d4;box-shadow:none}
+.alat{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;padding:6px 8px;background:#eef1f0;border:1px solid #cfd6d4;border-bottom:0;border-radius:8px 8px 0 0;font-size:13px}
+.alat span{margin-right:auto;color:var(--mut)}.alat button{min-height:32px;padding:4px 12px;font-size:13px;border-radius:6px;background:#fff}
+.lembar .tbl table{width:max-content;min-width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+.lembar .tbl tr>*{padding:5px 10px;border-right:1px solid #e0e5e4;border-bottom:1px solid #e0e5e4;height:30px}
+.lembar .tbl thead{position:sticky;top:0;z-index:3}.lembar .tbl thead th{position:static;background:#e9eeec;padding:0}
+.lembar .tbl thead button{min-height:32px;padding:0 10px}.lembar .tbl .cari th{padding:3px;background:#f7f8f8}
+.lembar .tbl .cari input{width:100%;min-width:64px;min-height:28px;height:28px;padding:2px 6px;font-size:12px;border-radius:4px}
+.lembar .tbl tr>:first-child{position:sticky;left:0;z-index:1;width:48px;min-width:48px;max-width:48px;text-align:center;background:#f1f3f3;color:var(--mut);font-weight:500}
+.lembar .tbl tbody tr,.lembar .tbl tfoot tr{animation:none}
+.lembar .tbl .n{text-align:right}
+.lembar .tbl tfoot{position:sticky;bottom:0;z-index:2}.lembar .tbl tfoot tr>*{background:#e9eeec;font-weight:700}
+.lembar .tbl tbody tr.dipilih>*{background:#dcebe6}
+.lembar.penuh{position:fixed;inset:0;z-index:40;margin:0;padding:10px;background:#f5f6f6;display:flex;flex-direction:column}
+.lembar.penuh .tbl{flex:1;max-height:none;min-height:0}
+@media(min-width:900px){
+  main:has(.lembar){max-width:none;padding-left:20px;padding-right:20px}
+  #list>.lembar{grid-column:1/-1;margin:0;min-width:0}
+  #list:has(.lembar){grid-template-columns:minmax(0,1fr)}
+  .lembar .tbl{max-height:calc(100dvh - 190px)}
+  .lembar .tbl tbody .nama,.lembar .tbl tfoot .nama,.lembar .tbl thead .nama{position:sticky;left:48px;z-index:1;box-shadow:1px 0 0 #b9c4c1}
+}

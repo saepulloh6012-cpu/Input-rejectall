@@ -26,6 +26,8 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   const [periode, setPeriode] = useState(0);
   const [plant, setPlant] = useState('');
   const [urut, setUrut] = useState<Urut>({ k: 'tgl', arah: -1 });
+  const [kolom, setKolom] = useState<Record<number, string>>({}); // filter per kolom di tabel, seperti Excel
+  const kolomTunda = useDeferredValue(kolom);
   const [csv, setCsv] = useState(false);
   const [cm, setCm] = useState('');
   const [rm, setRm] = useState('');
@@ -38,9 +40,11 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   }, [records, periode, plant, deferred]);
   const list = useMemo(() => {
     const { k, arah } = urut;
-    return dasar.filter(r => filter === 'Semua' || r.status === filter).sort((a, b) =>
+    const syarat = Object.entries(kolomTunda).filter(x => x[1].trim()).map(([i, v]) => [+i, v.trim().toLowerCase()] as const);
+    const cocok = (r: LocalRec) => { if (!syarat.length) return true; const b = [...barisSheet(r), r.status]; return syarat.every(([i, v]) => b[i].toLowerCase().includes(v)); };
+    return dasar.filter(r => (filter === 'Semua' || r.status === filter) && cocok(r)).sort((a, b) =>
       arah * (angka.includes(k) ? num(a[k]) - num(b[k]) : String(a[k] ?? '').localeCompare(String(b[k] ?? ''), 'id')) || b.id - a.id);
-  }, [dasar, filter, urut]);
+  }, [dasar, filter, urut, kolomTunda]);
   const jumlah = useMemo(() => dasar.reduce((n, r) => { n[r.status] = (n[r.status] || 0) + 1; return n; }, {} as Record<string, number>), [dasar]);
   const total = useMemo(() => list.reduce((n, r) => ({ qty: n.qty + num(r.qty), rp: n.rp + num(r.total), ton: n.ton + num(r.tonase) }), { qty: 0, rp: 0, ton: 0 }), [list]);
   const semuaPlant = useMemo(() => [...new Set(records.map(r => r.plant))].sort(), [records]);
@@ -50,10 +54,10 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   const pindah = (ke: number) => { setHal(ke); document.getElementById('list')?.scrollIntoView({ block: 'start' }); };
   const urutkan = (k: keyof LocalRec) => { setUrut(u => ({ k, arah: u.k === k ? (u.arah === 1 ? -1 : 1) : angka.includes(k) || k === 'tgl' ? -1 : 1 })); setHal(0); };
   const csvText = useMemo(() => (csv ? toCsv(list) : ''), [csv, list]);
-  const disaring = filter !== 'Semua' || !!kc || !!periode || !!plant;
+  const disaring = filter !== 'Semua' || !!kc || !!periode || !!plant || Object.values(kolom).some(Boolean);
   const bisaTabel = user.peran === 'Admin' || user.peran === 'SPV';
   const [tabel, setTabel] = useState(() => { try { const v = localStorage.getItem('tampilan'); return v ? v === 'tabel' : innerWidth >= 900; } catch { return false; } });
-  const pilih = (t: boolean) => { setTabel(t); try { localStorage.setItem('tampilan', t ? 'tabel' : 'kartu'); } catch { /* pilihan tidak diingat */ } };
+  const pilih = (t: boolean) => { setTabel(t); if (!t) setKolom({}); try { localStorage.setItem('tampilan', t ? 'tabel' : 'kartu'); } catch { /* pilihan tidak diingat */ } };
 
   return (
     <section id="p1">
@@ -81,7 +85,7 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
           </div>
         )}
         {bisaTabel && tabel
-          ? list.length > 0 && <Tabel key={p} rows={tampil} urut={urut} onUrut={urutkan} />
+          ? <Tabel rows={tampil} semua={list} awal={p * ukuran} urut={urut} onUrut={urutkan} kolom={kolom} onKolom={k => { setKolom(k); setHal(0); }} />
           : tampil.map((r, i) => (
             <Fragment key={r.uid}>
               {urut.k === 'tgl' && r.tgl !== tampil[i - 1]?.tgl && <h3 className="tgl">{tanggal(r.tgl)}</h3>}
@@ -93,7 +97,7 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
             <button disabled={!p} onClick={() => pindah(p - 1)}>Sebelumnya</button>
             <span role="status">{fmt(p * ukuran + 1)}–{fmt(p * ukuran + tampil.length)} dari {fmt(list.length)}</span>
             <button disabled={p >= halaman - 1} onClick={() => pindah(p + 1)}>Berikutnya</button>
-            <select aria-label="Baris per halaman" value={ukuran} onChange={e => { setUkuran(+e.target.value); setHal(0); }}>{[25, 50, 100].map(n => <option key={n} value={n}>{n} per halaman</option>)}</select>
+            <select aria-label="Baris per halaman" value={ukuran} onChange={e => { setUkuran(+e.target.value); setHal(0); }}>{(bisaTabel && tabel ? [25, 50, 100, 200, 500] : [25, 50, 100]).map(n => <option key={n} value={n}>{n} per halaman</option>)}</select>
           </div>
         )}
         {!list.length && (
@@ -145,28 +149,54 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
 
 const BISA_URUT: Record<string, keyof LocalRec> = { 'Lokasi temuan': 'plant', 'Asal Plant': 'asalplant', 'Tanggal temuan': 'tgl', 'Nama yang menemukan': 'pic', 'Jenis item': 'jenis', 'Nama Item': 'item', 'Total Berat': 'tonase', 'Asal reject': 'asal', 'Jenis defect': 'defect', 'category defect': 'kategori', 'Jumlah Pipa Reject': 'qty', 'Total Harga': 'total' };
 const tanggal = (t: string) => (t ? new Date(t + 'T00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Tanpa tanggal');
-function Tabel({ rows, urut, onUrut }: { rows: LocalRec[]; urut: Urut; onUrut: (k: keyof LocalRec) => void }) {
+type PropTabel = { rows: LocalRec[]; semua: LocalRec[]; awal: number; urut: Urut; onUrut: (k: keyof LocalRec) => void; kolom: Record<number, string>; onKolom: (k: Record<number, string>) => void };
+function Tabel({ rows, semua, awal, urut, onUrut, kolom, onKolom }: PropTabel) {
+  const [penuh, setPenuh] = useState(false);
+  const [dipilih, setDipilih] = useState('');
+  useEffect(() => {
+    if (!penuh) return;
+    const tutup = (e: KeyboardEvent) => { if (e.key === 'Escape') setPenuh(false); };
+    addEventListener('keydown', tutup);
+    return () => removeEventListener('keydown', tutup);
+  }, [penuh]);
+  const jumlah = useMemo(() => semua.reduce((n, r) => ({ 'Total Berat': n['Total Berat'] + num(r.tonase) * 1000, 'Jumlah Pipa Reject': n['Jumlah Pipa Reject'] + num(r.qty), 'Total Harga': n['Total Harga'] + num(r.total) }), { 'Total Berat': 0, 'Jumlah Pipa Reject': 0, 'Total Harga': 0 } as Record<string, number>), [semua]);
+  const judul = [...SHEET, 'Status'];
+  const kelas = (l: string) => (l === 'Nama Item' ? 'nama' : ['Berat', 'Total Berat', 'Jumlah Pipa Reject', 'Harga', 'Total Harga'].includes(l) ? 'n' : undefined);
   return (
-    <div className="tbl" tabIndex={0} role="region" aria-label="Tabel temuan">
-      <table>
-        <thead><tr>{[...SHEET, 'Status'].map(l => {
-          const k = l === 'Status' ? 'status' : BISA_URUT[l];
-          const aktif = !!k && urut.k === k;
-          return (
-            <th key={l} aria-sort={aktif ? (urut.arah === 1 ? 'ascending' : 'descending') : undefined}>
-              <button type="button" disabled={!k} onClick={() => onUrut(k)}>{l}{aktif ? (urut.arah === 1 ? ' ↑' : ' ↓') : ''}</button>
-            </th>
-          );
-        })}</tr></thead>
-        <tbody>
-          {rows.map(r => (
-            <tr key={r.uid}>
-              {barisSheet(r).map((v, i) => <td key={i}>{v}</td>)}
-              <td><span className={'badge s' + r.status.replace(/ /g, '')}>{r.status}</span></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className={'lembar' + (penuh ? ' penuh' : '')}>
+      <div className="alat">
+        <span>{fmt(semua.length)} baris</span>
+        {Object.values(kolom).some(Boolean) && <button type="button" onClick={() => onKolom({})}>Hapus filter kolom</button>}
+        <button type="button" aria-pressed={penuh} onClick={() => setPenuh(!penuh)}>{penuh ? 'Tutup layar penuh (Esc)' : 'Layar penuh'}</button>
+      </div>
+      <div className="tbl" tabIndex={0} role="region" aria-label="Tabel temuan">
+        <table>
+          <thead>
+            <tr><th>No</th>{judul.map(l => {
+              const k = l === 'Status' ? 'status' : BISA_URUT[l];
+              const aktif = !!k && urut.k === k;
+              return (
+                <th key={l} className={kelas(l)} aria-sort={aktif ? (urut.arah === 1 ? 'ascending' : 'descending') : undefined}>
+                  <button type="button" disabled={!k} onClick={() => onUrut(k)}>{l}{aktif ? (urut.arah === 1 ? ' ↑' : ' ↓') : ''}</button>
+                </th>
+              );
+            })}</tr>
+            <tr className="cari"><th />{judul.map((l, i) => (
+              <th key={l} className={kelas(l)}><input aria-label={'Filter ' + l} placeholder="Filter" value={kolom[i] || ''} onChange={e => onKolom({ ...kolom, [i]: e.target.value })} /></th>
+            ))}</tr>
+          </thead>
+          <tbody>
+            {rows.map((r, n) => (
+              <tr key={r.uid} className={dipilih === r.uid ? 'dipilih' : undefined} onClick={() => setDipilih(r.uid)}>
+                <th scope="row">{awal + n + 1}</th>
+                {barisSheet(r).map((v, i) => <td key={i} className={kelas(judul[i])}>{v}</td>)}
+                <td><span className={'badge s' + r.status.replace(/ /g, '')}>{r.status}</span></td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot><tr><th>Σ</th>{judul.map(l => <td key={l} className={kelas(l)}>{l in jumlah ? fmt(jumlah[l]) : ''}</td>)}</tr></tfoot>
+        </table>
+      </div>
     </div>
   );
 }

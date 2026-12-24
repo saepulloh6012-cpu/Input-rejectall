@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-24: Tabel desktop seperti lembar kerja: nomor baris, filter per kolom, baris total, kolom item tetap terlihat, layar penuh.
+
 - 2026-12-24: Satuan Fitting memakai BX, lainnya Btg.
 
 - 2026-12-24: Week dihitung Senin–Sabtu, sama di CSV, database, dan Dashboard.
