@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-24: Dashboard interaktif: klik angka, grafik, atau baris tabel untuk melihat daftar item dan rinciannya.
+
 - 2026-12-24: Tampilan responsif: menu samping dan kolom ganda di desktop, kartu lebih rapi di HP.
 
 - 2026-12-24: Ganti sandi mencabut sesi lama user; perubahan master saat sinkronisasi berjalan tidak lagi hilang; spasi di daftar user diabaikan.

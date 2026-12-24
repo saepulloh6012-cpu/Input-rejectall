@@ -2687,5 +2687,88 @@ reload(false);
   if (RAW) render();                      // data contoh sudah tergambar sebelum skrip ini
 })();
 </script>
+<style>
+[data-cari]{cursor:pointer}
+div[data-cari]:hover,td[data-cari]:hover{text-decoration:underline}
+path[data-cari]:hover,rect[data-cari]:hover,circle[data-cari]:hover{filter:brightness(1.35)}
+#rinci{width:min(620px,100%);max-height:85vh;padding:0;border:1px solid var(--line-strong);border-radius:12px;color:var(--txt)}
+#rinci::backdrop{background:#0a1c1999}
+#rinci header{position:sticky;top:0;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 16px;background:#fff;border-bottom:1px solid var(--line)}
+#rinci h2{margin:0;font-size:17px}
+#rinci header div{font-size:13px;color:var(--muted)}
+#rinci header button{min-height:44px}
+#rinci details{border-bottom:1px solid var(--line);padding:0 16px}
+#rinci summary{display:flex;justify-content:space-between;gap:12px;padding:12px 0;cursor:pointer}
+#rinci summary span{color:var(--muted);text-align:right;flex:none}
+#rinci p{margin:0 0 10px;font-size:13px;color:var(--muted)}
+@media(max-width:720px){#rinci{max-width:100%;margin:auto 0 0;border-radius:16px 16px 0 0}}
+</style>
+<dialog id="rinci" aria-labelledby="rinciJudul"></dialog>
+<script>
+/* ---- Klik angka, grafik, atau baris tabel untuk melihat item di baliknya ---- */
+(function(){
+  var kotak = document.getElementById('rinci');
+  function cocok(r, k){
+    var m = k.match(/^([A-Z][a-z]{2}) '(\d\d)$/), n = k.match(/^(\d{4}) ([A-Z][a-z]{2})$/);
+    if (m) return r.bln === BLN.indexOf(m[1]) && r.thn % 100 === +m[2];
+    if (n) return r.thn === +n[1] && r.bln === BLN.indexOf(n[2]);
+    return kunciDefect(r).indexOf(k) >= 0 || ['item','plant','asal','kat','warna','rak','week','defect']
+      .some(function(d){ return String(r[d] || '(kosong)') === k; });
+  }
+  function buka(label){
+    var bagianLabel = label ? label.split(' \u2014 ') : [];
+    var rows = terpilih().filter(function(r){ return bagianLabel.every(function(k){ return cocok(r, k); }); });
+    var per = {};
+    rows.forEach(function(r){ (per[r.item] = per[r.item] || []).push(r); });
+    var daftar = Object.keys(per).map(function(k){
+      return { k:k, rows:per[k], q:total(per[k], function(r){ return r.qty; }), rp:total(per[k], function(r){ return r.rp; }) };
+    }).sort(function(a, b){ return b.q - a.q; });
+    kotak.innerHTML = '<header><span><h2 id="rinciJudul">' + esc(label || 'Semua temuan') + '</h2><div>'
+      + daftar.length + ' item, ' + num(total(rows, function(r){ return r.qty; })) + ' ' + sat() + ', '
+      + rupiah(total(rows, function(r){ return r.rp; })) + (RAW.kosong || RAW.demo ? ' (data contoh)' : '')
+      + '</div></span><button class="btn" type="button" autofocus>Tutup</button></header>'
+      + (daftar.map(function(d){
+        return '<details><summary><b>' + esc(d.k) + '</b><span>' + num(d.q) + ' ' + sat() + '<br>' + rupiahRingkas(d.rp) + '</span></summary>'
+          + d.rows.slice(0, 50).map(function(r){
+              return '<p>' + esc(tanggalID(r.tgl)) + ', ' + esc(r.plant) + ', ' + esc(r.defect) + ', ' + num(r.qty) + ' ' + sat() + ', oleh ' + esc(r.pic) + '</p>';
+            }).join('')
+          + (d.rows.length > 50 ? '<p>' + num(d.rows.length - 50) + ' laporan lain ada di Detail Data.</p>' : '') + '</details>';
+      }).join('') || '<p style="padding:16px">Tidak ada item untuk pilihan ini.</p>');
+    kotak.querySelector('button').onclick = function(){ kotak.close(); };
+    kotak.showModal();
+  }
+  function tandai(el, label){
+    if (!label || label === 'TOTAL') return;
+    el.setAttribute('data-cari', label === '*' ? '' : label);
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+  }
+  function siapkan(){
+    var isi = document.getElementById('content');
+    isi.querySelectorAll('svg title').forEach(function(t){
+      var teks = t.textContent, i = teks.lastIndexOf(': ');
+      if (i > 0 && teks.indexOf('Kumulatif') !== 0) tandai(t.parentNode, teks.slice(0, i));
+    });
+    isi.querySelectorAll('.blist__row').forEach(function(el){ var n = el.querySelector('.blist__name'); tandai(el, n.title || n.textContent); });
+    isi.querySelectorAll('.donut__item').forEach(function(el){ tandai(el, el.querySelector('span').title); });
+    isi.querySelectorAll('.tabel-ringkas tbody td:first-child').forEach(function(el){
+      var t = el.textContent, b = BLN.indexOf(t);
+      if (b < 1) tandai(el, t);   // baris bulan di tabel tahunan memuat beberapa tahun
+    });
+    isi.querySelectorAll('.kpi:first-child').forEach(function(el){ tandai(el, '*'); });
+  }
+  var sebelum = render;
+  render = function(){ sebelum(); siapkan(); };
+  document.getElementById('content').addEventListener('click', function(e){
+    var el = e.target.closest('[data-cari]');
+    if (el) buka(el.getAttribute('data-cari'));
+  });
+  document.getElementById('content').addEventListener('keydown', function(e){
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.hasAttribute('data-cari')) { e.preventDefault(); buka(e.target.getAttribute('data-cari')); }
+  });
+  kotak.addEventListener('click', function(e){ if (e.target === kotak) kotak.close(); });
+  if (RAW) render();
+})();
+</script>
 </body>
 </html>
