@@ -8,7 +8,7 @@ Status: ✅ ada · ⚙️ dihitung otomatis · ⚠️ belum penuh
 | # | Kolom sheet | Sumber di database | Kapan terisi | Status |
 |---|---|---|---|---|
 | 1 | Timestamp | data.id | saat disimpan | ⚙️ |
-| 2 | Week | data.tgl | minggu kalender, mulai Senin (perlu dikonfirmasi) | ⚙️ |
+| 2 | Week | data.tgl | week dalam bulan, Senin–Sabtu; hari Minggu ikut week sebelumnya | ⚙️ |
 | 3 | Lokasi temuan | records.plant | selalu | ✅ |
 | 4 | Asal Plant | data.asalplant | wajib bila Antar Site | ✅ |
 | 5 | Tanggal temuan | data.tgl | wajib, MM/DD/YYYY | ✅ |

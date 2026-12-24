@@ -991,6 +991,11 @@ function dataAplikasi(){
   });
 }
 
+/** Minggu dalam bulan, Senin sampai Sabtu (sama dengan aplikasi). Bulan mulai dari 1. */
+function mingguKe(thn, bln, tgl){
+  return Math.max(1, Math.ceil((tgl + new Date(thn, bln - 1, 1).getDay() - 1) / 7));
+}
+
 function susunData(records){
   function angka(v){ return +String(v || 0).replace(/\./g, '').replace(',', '.') || 0; }
   var rows = records.filter(function (r){ return r.status !== 'Ditolak'; }).map(function (r){
@@ -1002,7 +1007,7 @@ function susunData(records){
       hari: (r.tglkirim && r.tglsampai) ? Math.round((new Date(r.tglsampai) - new Date(r.tglkirim)) / 864e5) : null,
       kirim: r.tglkirim || '', sampai: r.tglsampai || '',
       tgl: r.tgl, thn: +p[0] || 0, bln: +p[1] || 0,
-      week: p[2] ? 'Week ' + Math.min(5, Math.ceil(+p[2] / 7)) : '',
+      week: p[2] ? 'Week ' + mingguKe(+p[0], +p[1], +p[2]) : '',
       area: '', asal: r.asal, kat: r.kategori, defect: defect,
       defectList: defect ? defect.split(', ') : [],
       warna: r.warna, pic: r.pic, item: r.item, art: r.artikel || '',
@@ -1055,7 +1060,7 @@ function dataContoh(){
           hari: asalR === 'Antar Site' ? lamaJalan : null,
           kirim:'', sampai:'',
           tgl:y + '-' + ('0'+b).slice(-2) + '-' + ('0'+d).slice(-2), thn:y, bln:b,
-          week:'Week ' + Math.min(5, Math.ceil(d / 7)),
+          week:'Week ' + mingguKe(y, b, d),
           area:pilih(area), asal:asalR, kat:pilih(kat), defect:pilih(defek),
           warna:pilih(warna), pic:pilih(pic), item:it[0], art:'1017201',
           grup:pilih(grup), kelas:pilih(['A','B','C']), jenis:'AW',

@@ -46,4 +46,4 @@ SELECT
   regexp_replace(data->>'tglsampai', '^(\d{4})-(\d\d)-(\d\d)$', '\2/\3/\1') AS "Tgl Sampai",
   (data->>'jenis') || '-' || left(replace(uid, '-', ''), 8) AS "ID_Temuan"
 FROM r
-LEFT JOIN LATERAL (SELECT ceil((substr(r.tgl, 9, 2)::int + extract(isodow FROM (substr(r.tgl, 1, 8) || '01')::date) - 1) / 7.0)::int AS n) w ON true;
+LEFT JOIN LATERAL (SELECT greatest(1, ceil((substr(r.tgl, 9, 2)::int + extract(dow FROM (substr(r.tgl, 1, 8) || '01')::date) - 1) / 7.0))::int AS n) w ON true;

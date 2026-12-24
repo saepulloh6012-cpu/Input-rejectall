@@ -45,11 +45,11 @@ export const csvCell = (v: unknown) => '"' + String(v ?? '').replace(/^[=+\-@\t\
 export const SHEET = ['Timestamp', 'Week', 'Lokasi temuan', 'Asal Plant', 'Tanggal temuan', 'Nama yang menemukan', 'Jenis item', 'Uom', 'Scan', 'Box Id', 'Article', 'Nama Item', 'Berat', 'Total Berat', 'Asal reject', 'Jenis defect', 'category defect', 'Jumlah Pipa Reject', 'Asal Rak', 'Nomor Tumpak', 'Gambar Pipa Reject', 'Warna Coretan', 'Harga', 'Total Harga', 'No. SJ', 'Tgl Pengiriman', 'Tgl Sampai', 'ID_Temuan'];
 const tglSheet = (t: string) => (t ? `${t.slice(5, 7)}/${t.slice(8, 10)}/${t.slice(0, 4)}` : '');
 const angkaSheet = (n: number) => String(Math.round(n * 1000) / 1000).replace('.', ',');
-/** Minggu kalender dalam bulan, mulai hari Senin. */
+/** Minggu dalam bulan, Senin sampai Sabtu. Hari Minggu ikut week sebelumnya. */
 function minggu(t: string) {
   if (!t) return '';
-  const awal = (new Date(t.slice(0, 8) + '01T00:00').getDay() + 6) % 7;
-  const n = Math.ceil((+t.slice(8, 10) + awal) / 7);
+  const awal = new Date(t.slice(0, 8) + '01T00:00').getDay() - 1; // -1 bila tanggal 1 hari Minggu
+  const n = Math.max(1, Math.ceil((+t.slice(8, 10) + awal) / 7));
   return `Minggu ${['Pertama', 'Kedua', 'Ketiga', 'Keempat', 'Kelima', 'Keenam'][n - 1]} (Week ${n})`;
 }
 export function barisSheet(r: Rec & { hasFoto?: boolean }): string[] {
