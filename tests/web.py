@@ -207,7 +207,11 @@ with sync_playwright() as p:
     cadangan = pathlib.Path(tempfile.mkdtemp()) / 'c.json'
     cadangan.write_text(json.dumps({'rj_data': [dict(LAMA, id=99, item='DARI CADANGAN')]}))
     tab(pg, 'Data')
-    pg.locator('summary', has_text='Pulihkan').click()
+    pg.locator('summary', has_text='pulihkan').click()
+    with pg.expect_download() as unduhan:
+        pg.locator('button', has_text='Unduh cadangan').click()
+    isi = json.loads(pathlib.Path(unduhan.value.path()).read_text())
+    assert isi['rj_master2'] and isi['rj_data'] and not [r for r in isi['rj_data'] if r['uid'].startswith('dummy-')]
     for harap in ('1 temuan', '0 temuan'):
         pg.set_input_files('input[aria-label="File cadangan"]', str(cadangan))
         expect(pg.get_by_text(harap + ' dipulihkan')).to_be_visible()

@@ -61,7 +61,24 @@ export async function migrate() {
   if (await (await db).get('kv', 'migrated')) return;
   await write({ rj_master2: read<Master>('rj_master2'), rj_data: read<OldRec[]>('rj_data'), rj_user: read<string>('rj_user') });
 }
-/** Impor file cadangan yang diunduh dari form lama. */
+const blobDataUrl = (b: Blob) => new Promise<string>((ok, gagal) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result as string);
+  r.onerror = () => gagal(r.error);
+  r.readAsDataURL(b);
+});
+/** Cadangan seluruh data HP ini (master, temuan, foto) dalam format yang dibaca restore(). Data contoh tidak ikut. */
+export async function backup() {
+  const rj_data: OldRec[] = [];
+  for (const { remote: _, ...r } of await allRecords()) {
+    if (r.uid.startsWith('dummy-')) continue;
+    const foto = await getPhoto(r.uid);
+    rj_data.push(foto ? { ...r, foto64: await blobDataUrl(foto) } : r);
+  }
+  return JSON.stringify({ rj_master2: await getMaster(), rj_data } satisfies Backup);
+}
+
+/** Impor file cadangan (dari form lama atau dari backup()). */
 export async function restore(text: string) {
   const src = JSON.parse(text) as Backup;
   if (!Array.isArray(src.rj_data) && !src.rj_master2) throw new Error('bukan file cadangan form reject');

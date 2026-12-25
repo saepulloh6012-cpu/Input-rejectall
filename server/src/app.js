@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { promisify } from 'node:util';
 import pg from 'pg';
 import { createClient } from 'redis';
+import { pgStore } from './store.js';
 
 const scrypt = promisify(scryptCb);
 const PAGE = 500;
@@ -39,16 +40,34 @@ const imageType = b =>
     : b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP' ? 'image/webp'
       : b.toString('ascii', 4, 12) === 'ftypavif' ? 'image/avif' : null;
 
-export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', adminPassword, allowOrigin }) {
-  const pool = new pg.Pool({ connectionString: databaseUrl, max: 10, statement_timeout: 10000 });
+/** Supabase hanya menerima koneksi TLS. Isi DATABASE_CA (sertifikat dari dashboard Supabase) agar sertifikatnya juga diperiksa. */
+export function pgConfig(databaseUrl, ca = process.env.DATABASE_CA) {
+  const url = new URL(databaseUrl);
+  if (!/\.supabase\.(co|com)$/.test(url.hostname)) return { connectionString: databaseUrl };
+  url.searchParams.delete('sslmode'); // parameter di URL akan menimpa setelan ssl di bawah
+  return { connectionString: url.href, ssl: ca ? { ca } : { rejectUnauthorized: false } };
+}
+
+/** migrate: true = jalankan schema.sql tiap start; 'sekali' = hanya bila database masih kosong (serverless). */
+export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', adminPassword, allowOrigin, migrate = true, poolSize = 10 }) {
+  // query_timeout (sisi klien) dipakai karena pooler Supabase tidak meneruskan statement_timeout
+  const pool = new pg.Pool({ ...pgConfig(databaseUrl), max: poolSize, query_timeout: 10000 });
   pool.on('error', e => console.error('pg', e.message));
-  const redis = createClient({ url: redisUrl });
-  redis.on('error', e => console.error('redis', e.message));
-  await redis.connect();
-  await pool.query(await readFile(new URL('../schema.sql', import.meta.url), 'utf8'));
+  let redis;
+  if (redisUrl) {
+    redis = createClient({ url: redisUrl });
+    redis.on('error', e => console.error('redis', e.message));
+    await redis.connect();
+  } else redis = pgStore(pool);
+  if (migrate === true || !(await pool.query("SELECT to_regclass('public.kv') AS t")).rows[0].t) {
+    const schema = await readFile(new URL('../schema.sql', import.meta.url), 'utf8');
+    // satu transaksi + kunci: dua instance yang start bersamaan tidak saling tabrak
+    await pool.query(`BEGIN; SELECT pg_advisory_xact_lock(727274); ${schema}; COMMIT;`);
+  }
   if (adminPassword) {
     need(adminPassword.length >= 8, 500, 'ADMIN_PASSWORD minimal 8 karakter');
-    await pool.query('INSERT INTO passwords VALUES ($1,$2) ON CONFLICT DO NOTHING', [adminUser, await hash(adminPassword)]);
+    if (!(await pool.query('SELECT 1 FROM passwords WHERE nama=$1', [adminUser])).rowCount)
+      await pool.query('INSERT INTO passwords VALUES ($1,$2) ON CONFLICT DO NOTHING', [adminUser, await hash(adminPassword)]);
   }
 
   async function master() {

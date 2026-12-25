@@ -1,6 +1,6 @@
 import Aksi from './Aksi';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { db, getPhoto, restore, type LocalRec } from '../db';
+import { backup, db, getPhoto, restore, type LocalRec } from '../db';
 import { barisSheet, fmt, num, SHEET, STATUS, toCsv, type Status, type User } from '../domain';
 import { api, enqueue, ONLINE_MODE } from '../sync';
 import { hapusDummy, isDummy, isiDummy } from '../dummy';
@@ -117,7 +117,17 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
       )}
       {!ONLINE_MODE || user.peran === 'Admin' ? (
         <details>
-          <summary>Pulihkan dari file cadangan</summary>
+          <summary>Cadangkan dan pulihkan data</summary>
+          <p>Cadangan berisi master, temuan, dan foto di HP ini. Simpan sebelum pindah ke alamat web baru.</p>
+          <button type="button" onClick={async () => {
+            try {
+              const url = URL.createObjectURL(new Blob([await backup()], { type: 'application/json' }));
+              Object.assign(document.createElement('a'), { href: url, download: 'cadangan-reject.json' }).click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+              setRm('Cadangan diunduh.');
+            } catch (x) { setRm('Gagal: ' + (x as Error).message); }
+          }}>Unduh cadangan</button>
+          <p>Pulihkan dari file cadangan:</p>
           <input type="file" accept="application/json,.json" aria-label="File cadangan" onChange={async e => {
             const file = e.target.files?.[0];
             if (!file) return;

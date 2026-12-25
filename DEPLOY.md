@@ -1,5 +1,7 @@
 # Deploy
 
+Vercel + Supabase (mode online, tanpa server sendiri): ikuti [MIGRASI.md](MIGRASI.md).
+
 ## GitHub Pages (mode lokal)
 
 Situs: https://saepulloh6012-cpu.github.io/Input-rejectall/ (form lama: `lama.html`). Isinya berasal dari branch `gh-pages`.

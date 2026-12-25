@@ -1,4 +1,5 @@
 node_modules/
+.vercel
 dist/
 dev-dist/
 __pycache__/

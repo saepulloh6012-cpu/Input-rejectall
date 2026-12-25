@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createApp } from '../src/app.js';
+import { createApp, pgConfig } from '../src/app.js';
 
 test('API: hak akses, alur validasi, sinkron, foto', async t => {
   const app = await createApp({ databaseUrl: process.env.DATABASE_URL, redisUrl: process.env.REDIS_URL, adminPassword: 'rahasia-admin' });
-  await app.pool.query('TRUNCATE photos, records, master; DELETE FROM passwords WHERE nama<>\'Admin\'; UPDATE counter SET rev=0');
-  await app.redis.flushDb();
+  await app.pool.query('TRUNCATE photos, records, master, kv; DELETE FROM passwords WHERE nama<>\'Admin\'; UPDATE counter SET rev=0');
+  await app.redis.flushDb?.();
   await new Promise(r => app.server.listen(0, r));
   t.after(() => app.close());
   const base = `http://localhost:${app.server.address().port}`;
@@ -91,6 +91,19 @@ test('API: hak akses, alur validasi, sinkron, foto', async t => {
   assert.equal((await call(sari, 'GET', '/records')).status, 401);
   for (let i = 0; i < 10; i++) await login('Budi', 'salah');
   assert.equal((await call(null, 'POST', '/login', { nama: 'Budi', password: 'sandi-Budi-1' })).status, 429);
+});
+
+test('Supabase: TLS aktif dan tabel tertutup untuk peran lain', async () => {
+  const c = pgConfig('postgres://u:p@aws-0-x.pooler.supabase.com:6543/postgres?sslmode=require', '');
+  assert.deepEqual(c.ssl, { rejectUnauthorized: false });
+  assert.ok(!c.connectionString.includes('sslmode'));
+  assert.equal(pgConfig('postgres://u:p@localhost/db').ssl, undefined);
+  const pg = (await import('pg')).default;
+  const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  const q = await db.query("SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind='r' AND NOT relrowsecurity");
+  await db.end();
+  assert.deepEqual(q.rows, []);
 });
 
 test('view rekap_temuan sama dengan kolom sheet', async () => {

@@ -17,9 +17,20 @@ CREATE INDEX IF NOT EXISTS records_oleh_rev ON records (oleh, rev);
 CREATE TABLE IF NOT EXISTS photos (uid text PRIMARY KEY REFERENCES records ON DELETE CASCADE, mime text NOT NULL, bytes bytea NOT NULL);
 CREATE TABLE IF NOT EXISTS master (id int PRIMARY KEY, version int NOT NULL, data jsonb NOT NULL);
 CREATE TABLE IF NOT EXISTS passwords (nama text PRIMARY KEY, hash text NOT NULL);
+-- sesi login bila tidak memakai Redis
+CREATE TABLE IF NOT EXISTS kv (k text NOT NULL, m text NOT NULL DEFAULT '', v text NOT NULL, expires_at timestamptz, PRIMARY KEY (k, m));
+
+-- Supabase membuka schema public lewat API publiknya. RLS tanpa policy menutup akses itu;
+-- server ini tetap bisa karena tersambung sebagai pemilik tabel.
+ALTER TABLE counter ENABLE ROW LEVEL SECURITY;
+ALTER TABLE records ENABLE ROW LEVEL SECURITY;
+ALTER TABLE photos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE master ENABLE ROW LEVEL SECURITY;
+ALTER TABLE passwords ENABLE ROW LEVEL SECURITY;
+ALTER TABLE kv ENABLE ROW LEVEL SECURITY;
 
 -- Susunan kolom sheet rekap (sama dengan SHEET di web/src/domain.ts). Hanya baca: SELECT * FROM rekap_temuan;
-CREATE OR REPLACE VIEW rekap_temuan AS
+CREATE OR REPLACE VIEW rekap_temuan WITH (security_invoker = true) AS
 WITH r AS (
   SELECT uid, plant, data,
     CASE WHEN data->>'tgl' ~ '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$' THEN data->>'tgl' END AS tgl,
