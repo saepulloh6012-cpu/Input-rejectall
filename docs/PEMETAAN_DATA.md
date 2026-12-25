@@ -17,7 +17,7 @@ Status: ✅ ada · ⚙️ dihitung otomatis · ⚠️ belum penuh
 | 8 | Uom | data.jenis | Fitting = BX, lainnya BTG | ⚙️ |
 | 9 | Scan | data.scan | hanya Fitting | ✅ |
 | 10 | Box Id | data.boxid | hanya Fitting, kosong = 0 | ✅ |
-| 11 | Article | data.artikel | hanya Fitting (dari scan) | ✅ |
+| 11 | Article | data.artikel | dari scan, atau dari master saat item dipilih | ✅ |
 | 12 | Nama Item | data.item | wajib | ✅ |
 | 13 | Berat | data.tonase ÷ qty | bila master punya berat | ⚙️ |
 | 14 | Total Berat | data.tonase | kg | ⚙️ |

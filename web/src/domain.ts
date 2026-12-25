@@ -28,6 +28,9 @@ export const qtyOk = (v: string) => Number.isInteger(+v) && +v > 0;
 const perJenis = new Map<string, string[][]>();
 for (const r of katalog.item) (perJenis.get(r[0]) ?? perJenis.set(r[0], []).get(r[0])!).push(r);
 const fisikItem = new Map(katalog.item.map(r => [r[2], r[5]]));
+const subByItem = new Map(katalog.item.map(r => [r[2], r[1]]));
+/** Relasi item → sub kategori (sheet Master, kolom Category). */
+export const subItem = (item: string) => subByItem.get(item) || '';
 /** Item satu jenis: [jenis, nama, article, harga, berat, sub]. Item buatan Admin di Setting didahulukan. */
 export function items(m: Master, plant: string, jenis: string) {
   const sendiri = lines(m.plant[plant]?.item).map(cols).filter(x => x[0] === jenis && x[1]);

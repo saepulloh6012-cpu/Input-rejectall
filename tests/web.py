@@ -136,6 +136,12 @@ with sync_playwright() as p:
         expect(pg.locator('#artikel')).to_have_value(art)
         expect(pg.locator('#v-item button')).to_contain_text(item)
         expect(pg.locator('#harga')).to_have_value('10.000')
+    # relasi item → article: pilih item lain secara manual, barcode lama dilepas
+    pg.locator('#v-item button').click()
+    pg.locator('#opts label', has_text='CONTOH Fitting CBT').click()
+    expect(pg.locator('#artikel')).to_have_value('CONTOH-CBT')
+    expect(pg.locator('#scan')).to_have_value('')
+    expect(pg.locator('#boxid')).to_have_value('')
     pg.fill('#scan', 'BOX3|TIDAK-ADA')
     pg.press('#scan', 'Enter')
     expect(pg.locator('#msg')).to_contain_text('belum ada di Master item')

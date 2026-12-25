@@ -29,7 +29,13 @@ function derive(m: Master, user: User, f: Form): Form {
   if (tanpaLok(n)) n.rak = n.tumpak = n.warna = '';
   if (n.asal !== 'Antar Site') n.asalplant = n.nosj = n.tglkirim = n.tglsampai = '';
   else n.asalplant = keep(n.asalplant, plantList(m).filter(x => x !== n.plant));
-  if (!isBox(n.jenis)) n.scan = n.boxid = n.artikel = '';
+  // relasi item → article: item yang dipilih selalu membawa article dari master
+  const art = n.item ? itemList(m, n.plant, n.jenis, n.artikel).find(x => x[1] === n.item)?.[2] || '' : '';
+  if (n.item) {
+    if (art !== n.artikel) n.scan = n.boxid = ''; // barcode lama milik item lain
+    n.artikel = art;
+  } else if (!isBox(n.jenis)) n.artikel = '';
+  if (!isBox(n.jenis)) n.scan = n.boxid = '';
   return { ...n, ...nilai(m, n) };
 }
 
@@ -57,7 +63,8 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   const cfg = master.plant[f.plant];
   const barang = itemList(master, f.plant, f.jenis, f.artikel);
   const subs = [...new Set(barang.map(x => x[5]).filter(Boolean))];
-  const subAktif = subs.includes(subPilih) ? subPilih : subs.length === 1 ? subs[0] : '';
+  const subTerpilih = barang.find(x => x[1] === f.item)?.[5]; // relasi item → sub kategori
+  const subAktif = subTerpilih || (subs.includes(subPilih) ? subPilih : subs.length === 1 ? subs[0] : '');
   const semuaDefect = f.asal ? defectUntuk(master, f.asal, f.jenis, f.item) : [];
   const opsi: Record<string, { label: string; list: string[] }> = {
     asalplant: { label: 'Asal plant', list: plantList(master).filter(x => x !== f.plant) },
@@ -69,7 +76,11 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
     rak: { label: 'Asal rak', list: lines(cfg?.rak) },
     warna: { label: 'Warna coretan', list: lines(cfg?.warna) },
   };
-  const change = (k: string, v: string) => k === 'sub' ? (setSub(v), set({ item: '' })) : set({ [k]: v, ...((k === 'plant' || k === 'jenis') && { scan: '', boxid: '', artikel: '' }) });
+  const change = (k: string, v: string) => {
+    if (k === 'sub') setSub(v);
+    const lepas = k === 'sub' || k === 'plant' || k === 'jenis' || (k === 'item' && !v);
+    set({ ...(k === 'sub' ? { item: '' } : { [k]: v }), ...(lepas && { scan: '', boxid: '', artikel: '' }) });
+  };
 
   const wajib: [string, string, boolean][] = [
     ['tgl', 'Tanggal', !!f.tgl], ['asal', 'Asal reject', !!f.asal], ...(ant ? [['asalplant', 'Asal plant', !!f.asalplant] as [string, string, boolean]] : []),

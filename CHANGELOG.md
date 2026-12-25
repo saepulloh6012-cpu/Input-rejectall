@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-25: Relasi master tersambung: memilih item mengisi Article dan Sub kategori; Sub kategori menjadi filter di Dashboard aplikasi.
+
 - 2026-12-25: Data tampil sebagai satu tabel padat di HP dan desktop (tanpa kartu); ketuk baris untuk rincian dan tindakan.
 
 - 2026-12-25: SPV tidak lagi memvalidasi; SPV dan Admin bisa Edit dan Hapus (hapus hanya menandai). Temuan baru langsung Menunggu Admin.

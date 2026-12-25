@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LocalRec } from '../db';
+import { subItem } from '../domain';
+
+// dipakai iframe dashboard untuk relasi item → sub kategori
+(window as Window & { subItem?: typeof subItem }).subItem = subItem;
 
 /** Dashboard yang sudah ada ("Dashboard (1).html"), diisi temuan dari IndexedDB. */
 export default function Dashboard({ records, plant, aktif }: { records: LocalRec[]; plant: string; aktif: boolean }) {
