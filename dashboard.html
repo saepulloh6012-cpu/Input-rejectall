@@ -792,7 +792,7 @@ var DIMS = [
   { key:'kat',    label:'Kategori Reject' },
   { key:'defect', label:'Jenis Defect' },
   { key:'warna',  label:'Warna Coretan' },
-  { key:'grup',   label:'Group Ukuran' }
+  { key:'grup',   label: (window.parent && window.parent.subItem) ? 'Sub Kategori' : 'Group Ukuran' }
 ];
 
 var BULAN = ['','Januari','Februari','Maret','April','Mei','Juni',
@@ -1037,7 +1037,8 @@ function susunData(records){
       area: '', asal: r.asal, kat: r.kategori, defect: defect,
       defectList: defect ? defect.split(', ') : [],
       warna: r.warna, pic: r.pic, item: r.item, art: r.artikel || '',
-      grup: '', kelas: '', jenis: r.jenis, rak: r.rak,
+      grup: (window.parent && window.parent.subItem) ? window.parent.subItem(r.item) : '',
+      kelas: '', jenis: r.jenis, rak: r.rak,
       qty: angka(r.qty), kg: angka(r.tonase) * 1000, rp: angka(r.total),
       valid: r.status === 'Tervalidasi'
     };
