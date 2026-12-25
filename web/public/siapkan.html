@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Siapkan migrasi</title>
+<style>
+body{margin:0;background:#f4f6f5;color:#17201e;font:15px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:16px}
+section{background:#fff;border:1px solid #dde2e1;border-radius:14px;padding:16px;margin:12px 0}
+h1{font-size:22px;margin:8px 0}h2{font-size:16px;margin:0 0 8px}
+ol{padding-left:20px;margin:8px 0}
+label{display:block;margin-top:10px;font-size:13px;color:#55615e}
+input,textarea{box-sizing:border-box;width:100%;padding:10px;border:1px solid #c6cecc;border-radius:10px;font:14px ui-monospace,monospace;background:#fff;color:inherit}
+button,.btn{display:inline-block;min-height:44px;margin-top:10px;padding:0 16px;border:0;border-radius:22px;background:#0f6b5c;color:#fff;font:600 14px system-ui,sans-serif;line-height:44px;text-decoration:none}
+button:disabled{opacity:.4}.warn{color:#a4341f;font-size:13px}.mut{color:#55615e;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>Siapkan migrasi</h1>
+<p class="mut">Ikuti dari atas ke bawah. Semua yang diketik di sini hanya diproses di HP ini dan tidak dikirim ke mana pun. Isian hilang bila tab ditutup.</p>
+
+<section>
+<h2>1. Cadangkan data lama</h2>
+<p>Di setiap HP yang punya data: <b>Data → Cadangkan dan pulihkan data → Unduh cadangan</b>.</p>
+<a class="btn" href="./" target="_blank" rel="noopener">Buka aplikasi</a>
+</section>
+
+<section>
+<h2>2. Database Supabase</h2>
+<ol>
+<li>Buat project, region <b>Singapore</b>. Simpan kata sandi database.</li>
+<li>Tekan <b>Connect</b> → <b>Transaction pooler</b> → salin URL.</li>
+</ol>
+<a class="btn" href="https://supabase.com/dashboard" target="_blank" rel="noopener">Buka Supabase</a>
+<label for="url">URL Transaction pooler</label>
+<input id="url" autocomplete="off" placeholder="postgresql://postgres.xxxx:[YOUR-PASSWORD]@...pooler.supabase.com:6543/postgres">
+<label for="dbpass">Kata sandi database (simbol apa pun boleh)</label>
+<input id="dbpass" type="password" autocomplete="off">
+<p class="warn" id="urlmsg" role="status"></p>
+</section>
+
+<section>
+<h2>3. Foto di Google Drive</h2>
+<ol>
+<li>Salin kode di bawah (kuncinya sudah terisi).</li>
+<li>Di script.google.com (mode "Situs desktop"): <b>New project</b>, ganti isi <code>Code.gs</code> dengan kode itu, <b>Save</b>.</li>
+<li>Pilih fungsi <code>siapkan</code> → <b>Run</b> → izinkan. Bila ada peringatan: <b>Advanced</b> → <b>Go to…</b></li>
+<li><b>Deploy → New deployment → Web app</b>. Execute as <b>Me</b>, Who has access <b>Anyone</b>. Salin URL berakhiran <code>/exec</code>.</li>
+</ol>
+<textarea id="gs" rows="5" readonly aria-label="Isi Code.gs">Memuat…</textarea>
+<button type="button" data-salin="gs">Salin kode</button>
+<a class="btn" href="https://script.google.com" target="_blank" rel="noopener">Buka Apps Script</a>
+<label for="exec">Web app URL (kosongkan bila foto disimpan di database)</label>
+<input id="exec" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
+<p class="warn" id="execmsg" role="status"></p>
+</section>
+
+<section>
+<h2>4. Vercel</h2>
+<label for="admin">Kata sandi Admin (dibuat otomatis, boleh diganti, catat)</label>
+<input id="admin" autocomplete="off">
+<ol>
+<li>Salin variabel di bawah.</li>
+<li>Di Vercel, impor repo <b>Input-rejectall</b>. Buka <b>Environment Variables</b>, tempel di kolom <b>Key</b> pertama; semua terisi sekaligus.</li>
+<li>Tekan <b>Deploy</b>.</li>
+</ol>
+<textarea id="env" rows="6" readonly aria-label="Environment Variables"></textarea>
+<button type="button" data-salin="env" id="salinenv">Salin variabel</button>
+<a class="btn" href="https://vercel.com/new" target="_blank" rel="noopener">Buka Vercel</a>
+<p class="mut">Jangan kirim isi kotak ini ke chat atau grup: di dalamnya ada kata sandi.</p>
+</section>
+
+<section>
+<h2>5. Cek dan pindahkan data</h2>
+<label for="app">Alamat Vercel Anda</label>
+<input id="app" autocomplete="off" placeholder="https://nama-project.vercel.app">
+<a class="btn" id="cek" target="_blank" rel="noopener">Cek sambungan</a>
+<p>Hasil yang benar: <code>"ok":true</code>. Lalu buka aplikasinya, masuk sebagai <b>Admin</b>, pulihkan cadangan, tekan <b>Unggah data lama di HP ini</b>, dan atur sandi user di <b>Setting → User</b>.</p>
+</section>
+<p role="status" id="salinmsg" class="mut"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const simpan = (k, v) => { try { sessionStorage.setItem('siapkan.' + k, v); } catch { /* tidak diingat */ } };
+const baca = k => { try { return sessionStorage.getItem('siapkan.' + k) || ''; } catch { return ''; } };
+// tanpa huruf/angka yang mirip, supaya sandi mudah diketik ulang
+const acak = n => Array.from(crypto.getRandomValues(new Uint32Array(n)), x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');
+const kunci = baca('kunci') || acak(32);
+simpan('kunci', kunci);
+for (const id of ['url', 'dbpass', 'exec', 'admin', 'app']) $(id).value = baca(id);
+if (!$('admin').value) $('admin').value = acak(12);
+
+function susun() {
+  for (const id of ['url', 'dbpass', 'exec', 'admin', 'app']) simpan(id, $(id).value);
+  let url = $('url').value.trim();
+  const pass = $('dbpass').value, exec = $('exec').value.trim(), admin = $('admin').value.trim();
+  const pesan = [];
+  if (url) {
+    if (!/^postgres(ql)?:\/\//.test(url)) pesan.push('URL harus diawali postgresql://');
+    if (!url.includes(':6543/')) pesan.push('Pakai Transaction pooler (port 6543), bukan Direct connection.');
+    if (url.includes('[YOUR-PASSWORD]')) {
+      if (pass) url = url.replace('[YOUR-PASSWORD]', () => encodeURIComponent(pass)); else pesan.push('Isi kata sandi database.');
+    }
+  }
+  $('urlmsg').textContent = pesan.join(' ');
+  const execSalah = exec && !/^https:\/\/script\.google\.com\/.+\/exec$/.test(exec);
+  $('execmsg').textContent = execSalah ? 'URL harus dari script.google.com dan berakhiran /exec.' : '';
+  if (admin.length < 8 || /\s/.test(admin)) pesan.push('Kata sandi Admin minimal 8 karakter, tanpa spasi.');
+  const siap = url && !pesan.length && !execSalah;
+  $('env').value = siap
+    ? [`DATABASE_URL=${url}`, `ADMIN_PASSWORD=${admin}`, ...(exec ? [`DRIVE_SCRIPT_URL=${exec}`, `DRIVE_SECRET=${kunci}`] : [])].join('\n')
+    : (pesan.join(' ') || 'Isi URL Supabase di langkah 2.');
+  $('salinenv').disabled = !siap;
+  const app = $('app').value.trim().replace(/^(https?:\/\/)?/, 'https://').replace(/\/+$/, '');
+  if ($('app').value.trim()) $('cek').href = app + '/api/health' + (exec ? '?cek=drive' : ''); else $('cek').removeAttribute('href');
+}
+addEventListener('input', susun);
+for (const b of document.querySelectorAll('[data-salin]')) b.onclick = async () => {
+  const t = $(b.dataset.salin);
+  try { await navigator.clipboard.writeText(t.value); $('salinmsg').textContent = 'Disalin.'; b.textContent = 'Disalin ✓'; }
+  catch { t.select(); $('salinmsg').textContent = 'Tekan lama pada teks, lalu Salin.'; }
+};
+fetch('Code.gs').then(r => r.ok ? r.text() : Promise.reject()).then(
+  s => { $('gs').value = s.replace('GANTI-DENGAN-KUNCI-ACAK', kunci); },
+  () => { $('gs').value = 'Gagal memuat Code.gs. Muat ulang halaman ini.'; });
+susun();
+</script>
+</body>
+</html>

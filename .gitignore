@@ -7,3 +7,4 @@ __pycache__/
 *.tsbuildinfo
 dump.rdb
 web/public/dashboard.html
+web/public/Code.gs

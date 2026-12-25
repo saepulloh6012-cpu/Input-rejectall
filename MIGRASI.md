@@ -1,5 +1,7 @@
 # Pindah ke Vercel + Supabase
 
+**Cara termudah:** buka [halaman Siapkan migrasi](https://saepulloh6012-cpu.github.io/Input-rejectall/siapkan.html). Kunci, `Code.gs`, dan semua variabel Vercel dibuat otomatis. Langkah manualnya ada di bawah.
+
 Vercel menjalankan web dan API (`api/index.js`), Supabase menyimpan data, dan Google Drive menyimpan foto. Redis tidak diperlukan. Tabel dibuat otomatis, jadi tidak ada SQL yang perlu dijalankan. Semua langkah bisa dari browser HP.
 
 ## 0. Sebelum mulai: cadangkan data

@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dashboard": "node -e \"fs.copyFileSync('../Dashboard (1).html','public/dashboard.html')\"",
+    "dashboard": "node -e \"fs.copyFileSync('../Dashboard (1).html','public/dashboard.html');fs.copyFileSync('../apps-script/Code.gs','public/Code.gs')\"",
     "predev": "npm run dashboard",
     "prebuild": "npm run dashboard",
     "dev": "vite",

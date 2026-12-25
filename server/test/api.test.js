@@ -172,6 +172,16 @@ test('foto di Google Drive lewat Apps Script', async t => {
   assert.equal(tanya({ kunci: 'salah', aksi: 'cek' }).error, 'Kunci salah');
 });
 
+test('pesan kesalahan menunjuk setelan yang salah', async () => {
+  const { petunjuk } = await import('../../api/index.js');
+  const env = { DATABASE_URL: 'x', ADMIN_PASSWORD: 'rahasia-admin' };
+  assert.match(petunjuk({}, {}), /DATABASE_URL belum/);
+  assert.match(petunjuk({}, { DATABASE_URL: 'x' }), /ADMIN_PASSWORD/);
+  assert.match(petunjuk({ code: '28P01' }, env), /Kata sandi database/);
+  assert.match(petunjuk({ code: 'ETIMEDOUT' }, env), /6543/);
+  assert.doesNotMatch(petunjuk(new Error('bocor-rahasia'), env), /bocor/);
+});
+
 test('view rekap_temuan sama dengan kolom sheet', async () => {
   const pg = (await import('pg')).default;
   const { readFile } = await import('node:fs/promises');

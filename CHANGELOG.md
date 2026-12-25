@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-25: Halaman `siapkan.html` untuk migrasi, dan pesan kesalahan server yang menunjuk setelan yang salah.
+
 - 2026-12-25: Mode online: foto bisa disimpan di Google Drive (`apps-script/Code.gs`), data tetap di Supabase.
 
 - 2026-12-25: Login dan konfigurasi mode online: ganti sandi sendiri, daftar user tanpa sandi, status server di layar Masuk, konfigurasi terbaru langsung termuat dan tidak diam-diam tertimpa.
