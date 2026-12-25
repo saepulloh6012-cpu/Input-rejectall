@@ -1,6 +1,6 @@
 # Pindah ke Vercel + Supabase
 
-Vercel menjalankan web dan API (`api/index.js`), Supabase menyimpan data. Redis tidak diperlukan. Tabel dibuat otomatis, jadi tidak ada SQL yang perlu dijalankan. Semua langkah bisa dari browser HP.
+Vercel menjalankan web dan API (`api/index.js`), Supabase menyimpan data, dan Google Drive menyimpan foto. Redis tidak diperlukan. Tabel dibuat otomatis, jadi tidak ada SQL yang perlu dijalankan. Semua langkah bisa dari browser HP.
 
 ## 0. Sebelum mulai: cadangkan data
 
@@ -14,6 +14,17 @@ Di setiap HP yang punya data: buka aplikasi lama → **Data** → **Cadangkan da
 2. Buat kata sandi database yang panjang, **hanya huruf dan angka** (simbol akan merusak URL koneksi).
 3. Buka **Connect** → **Transaction pooler** (port `6543`), salin URL-nya, ganti `[YOUR-PASSWORD]` dengan kata sandi tadi.
 
+## Google Drive (foto)
+
+1. Buka https://script.google.com → **New project** (di HP, pakai mode "Situs desktop").
+2. Hapus isi `Code.gs`, tempel seluruh isi [`apps-script/Code.gs`](apps-script/Code.gs).
+3. Ganti `GANTI-DENGAN-KUNCI-ACAK` dengan kunci acak sendiri (minimal 16 huruf/angka), lalu **Save**.
+4. Pilih fungsi `siapkan` → **Run** → izinkan akses Drive. Google memberi peringatan "unverified app" karena skrip buatan sendiri: **Advanced** → **Go to (nama project)**.
+5. **Deploy** → **New deployment** → jenis **Web app**; Execute as **Me**; Who has access **Anyone** → **Deploy**.
+6. Salin **Web app URL** (berakhir `/exec`).
+
+"Anyone" diperlukan agar server Vercel bisa mengirim; tanpa kunci yang benar permintaan ditolak. File foto tetap privat di folder **Foto Reject**. Jika `Code.gs` diubah, buat versi baru lewat **Manage deployments** → Edit → **New version** supaya URL tidak berganti.
+
 ## 2. Vercel
 
 1. Di https://vercel.com/new, impor repo `Input-rejectall`. Biarkan Root Directory dan setelan build apa adanya (diatur `vercel.json`).
@@ -23,9 +34,13 @@ Di setiap HP yang punya data: buka aplikasi lama → **Data** → **Cadangkan da
 |---|---|
 | `DATABASE_URL` | URL dari Supabase (langkah 1.3) |
 | `ADMIN_PASSWORD` | kata sandi Admin, minimal 8 karakter |
+| `DRIVE_SCRIPT_URL` | Web app URL dari Apps Script |
+| `DRIVE_SECRET` | kunci yang sama dengan `KUNCI` di `Code.gs` |
+
+Tanpa dua variabel `DRIVE_…`, foto disimpan di database Supabase.
 
 3. **Deploy**.
-4. Cek `https://<nama-project>.vercel.app/api/health` — harus tampil `{"ok":true}`.
+4. Cek `https://<nama-project>.vercel.app/api/health` — harus tampil `{"ok":true,"foto":"google-drive"}`. Uji sambungan Drive: tambahkan `?cek=drive` di akhir alamat itu.
 
 Tanpa `DATABASE_URL`, build menghasilkan mode lokal (seperti github.io). Setelah menambah atau mengubah variabel, lakukan **Redeploy**.
 
@@ -58,4 +73,4 @@ SQL Editor: `SELECT * FROM rekap_temuan;` (susunan kolom sama dengan sheet). Sem
 
 - Vercel Hobby hanya untuk penggunaan **pribadi atau non-komersial** ([Terms](https://vercel.com/terms), bagian Hobby Plan). Untuk dipakai pabrik/perusahaan, pakai paket Pro.
 - Project Supabase gratis [dijeda setelah 7 hari sepi aktivitas](https://supabase.com/docs/guides/platform/free-project-pausing); buka dashboard lalu **Resume project**.
-- Foto disimpan di database, jadi ikut memakai kuota database. Pantau ukurannya di dashboard Supabase.
+- Foto di Google Drive memakai kuota Drive akun Anda, bukan kuota database. Jangan hapus atau pindahkan file di folder **Foto Reject**.

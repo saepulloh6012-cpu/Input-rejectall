@@ -8,6 +8,8 @@ services:
       REDIS_URL: redis://redis:6379
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?isi di .env}
       ALLOW_ORIGIN: ${ALLOW_ORIGIN:-}
+      DRIVE_SCRIPT_URL: ${DRIVE_SCRIPT_URL:-}
+      DRIVE_SECRET: ${DRIVE_SECRET:-}
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_started }

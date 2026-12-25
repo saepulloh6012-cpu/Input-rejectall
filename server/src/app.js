@@ -48,8 +48,23 @@ export function pgConfig(databaseUrl, ca = process.env.DATABASE_CA) {
   return { connectionString: url.href, ssl: ca ? { ca } : { rejectUnauthorized: false } };
 }
 
+/** Foto di Google Drive lewat web app Apps Script (apps-script/Code.gs). */
+export function driveClient(url, kunci) {
+  if (!url && !kunci) return null;
+  need(url && kunci, 500, 'DRIVE_SCRIPT_URL dan DRIVE_SECRET harus diisi berdua');
+  return async body => {
+    let out;
+    try { out = await (await fetch(url, { method: 'POST', body: JSON.stringify({ kunci, ...body }), signal: AbortSignal.timeout(15000) })).json(); }
+    catch { out = { error: 'tidak menjawab. Periksa DRIVE_SCRIPT_URL dan akses "Anyone" pada deployment.' }; }
+    // 424: foto tetap di antrian HP untuk dicoba lagi, tanpa menahan kiriman data lain
+    need(!out.error, 424, 'Google Drive: ' + out.error);
+    return out;
+  };
+}
+
 /** migrate: true = jalankan schema.sql tiap start; 'sekali' = hanya bila database masih kosong (serverless). */
-export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', adminPassword, allowOrigin, migrate = true, poolSize = 10 }) {
+export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', adminPassword, allowOrigin, migrate = true, poolSize = 10, driveUrl, driveKey }) {
+  const drive = driveClient(driveUrl, driveKey);
   // query_timeout (sisi klien) dipakai karena pooler Supabase tidak meneruskan statement_timeout
   const pool = new pg.Pool({ ...pgConfig(databaseUrl), max: poolSize, query_timeout: 10000 });
   pool.on('error', e => console.error('pg', e.message));
@@ -59,7 +74,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     redis.on('error', e => console.error('redis', e.message));
     await redis.connect();
   } else redis = pgStore(pool);
-  if (migrate === true || !(await pool.query("SELECT to_regclass('public.kv') AS t")).rows[0].t) {
+  if (migrate === true || !(await pool.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='photos' AND column_name='drive_id'")).rowCount) {
     const schema = await readFile(new URL('../schema.sql', import.meta.url), 'utf8');
     // satu transaksi + kunci: dua instance yang start bersamaan tidak saling tabrak
     await pool.query(`BEGIN; SELECT pg_advisory_xact_lock(727274); ${schema}; COMMIT;`);
@@ -125,7 +140,13 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
   }
 
   const routes = [
-    ['GET', /^\/health$/, async () => { await pool.query('SELECT 1'); await redis.ping(); return { ok: true }; }],
+    ['GET', /^\/health$/, async (req, _, url) => {
+      await pool.query('SELECT 1');
+      await redis.ping();
+      // ?cek=drive ikut menguji sambungan ke Apps Script
+      if (drive && url.searchParams.get('cek') === 'drive') await drive({ aksi: 'cek' });
+      return { ok: true, foto: drive ? 'google-drive' : 'database' };
+    }],
     ['POST', /^\/login$/, async req => {
       const { nama, password } = await json(req, 2000);
       const key = `fail:${text(nama, 100)}`;
@@ -262,19 +283,30 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       const bytes = await body(req, 500_000);
       const mime = imageType(bytes);
       need(mime, 415, 'Foto harus JPEG, PNG, WebP, atau AVIF');
+      const boleh = r => need(r && (u.peran === 'Admin' || r.oleh === u.nama), 403, 'Tidak boleh mengubah foto ini');
+      let driveId = null;
+      if (drive) {
+        // unggah di luar transaksi: Drive butuh beberapa detik dan tidak boleh menahan kunci counter
+        const r = (await pool.query('SELECT r.oleh, p.uid AS foto FROM records r LEFT JOIN photos p USING (uid) WHERE uid=$1', [uid])).rows[0];
+        boleh(r);
+        if (!r.foto) driveId = (await drive({ aksi: 'simpan', nama: `${uid}.${mime.split('/')[1]}`, mime, isi: bytes.toString('base64') })).id;
+      }
       await write(async (c, rev) => {
-        const r = (await c.query('SELECT oleh FROM records WHERE uid=$1', [uid])).rows[0];
-        need(r && (u.peran === 'Admin' || r.oleh === u.nama), 403, 'Tidak boleh mengubah foto ini');
+        boleh((await c.query('SELECT oleh FROM records WHERE uid=$1', [uid])).rows[0]);
         // foto bukti tidak bisa diganti setelah tersimpan
-        await c.query('INSERT INTO photos VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [uid, mime, bytes]);
+        await c.query('INSERT INTO photos (uid, mime, bytes, drive_id) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [uid, mime, driveId ? null : bytes, driveId]);
         await c.query('UPDATE records SET rev=$2 WHERE uid=$1', [uid, rev]);
       });
       return {};
     }],
     ['GET', /^\/records\/([^/]+)\/photo$/, async (req, [, uid]) => {
       const u = await auth(req);
-      const r = (await pool.query('SELECT r.plant, r.oleh, r.data, p.mime, p.bytes FROM records r JOIN photos p USING (uid) WHERE uid=$1', [uid])).rows[0];
+      const r = (await pool.query('SELECT r.plant, r.oleh, r.data, p.mime, p.bytes, p.drive_id FROM records r JOIN photos p USING (uid) WHERE uid=$1', [uid])).rows[0];
       need(r && visible(u, r), 404, 'Foto tidak ada');
+      if (r.drive_id) {
+        need(drive, 424, 'Foto ada di Google Drive, tetapi DRIVE_SCRIPT_URL belum diisi');
+        r.bytes = Buffer.from((await drive({ aksi: 'ambil', id: r.drive_id })).isi, 'base64');
+      }
       return r;
     }],
   ];

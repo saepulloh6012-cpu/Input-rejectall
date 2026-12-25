@@ -15,6 +15,9 @@ CREATE INDEX IF NOT EXISTS records_rev ON records (rev);
 CREATE INDEX IF NOT EXISTS records_plant_rev ON records (plant, rev);
 CREATE INDEX IF NOT EXISTS records_oleh_rev ON records (oleh, rev);
 CREATE TABLE IF NOT EXISTS photos (uid text PRIMARY KEY REFERENCES records ON DELETE CASCADE, mime text NOT NULL, bytes bytea NOT NULL);
+-- foto di Google Drive: bytes kosong, drive_id terisi
+ALTER TABLE photos ADD COLUMN IF NOT EXISTS drive_id text;
+ALTER TABLE photos ALTER COLUMN bytes DROP NOT NULL;
 CREATE TABLE IF NOT EXISTS master (id int PRIMARY KEY, version int NOT NULL, data jsonb NOT NULL);
 CREATE TABLE IF NOT EXISTS passwords (nama text PRIMARY KEY, hash text NOT NULL);
 -- sesi login bila tidak memakai Redis
@@ -40,7 +43,7 @@ WITH r AS (
          THEN replace(replace(data->>'tonase', '.', ''), ',', '.')::numeric * 1000 END AS kg,
     CASE WHEN data->>'harga' ~ '^[0-9.]{1,15}$' THEN NULLIF(replace(data->>'harga', '.', ''), '')::numeric END AS harga,
     CASE WHEN data->>'total' ~ '^[0-9.]{1,18}$' THEN NULLIF(replace(data->>'total', '.', ''), '')::numeric END AS total,
-    EXISTS (SELECT 1 FROM photos p WHERE p.uid = records.uid) AS foto
+    (SELECT COALESCE('https://drive.google.com/file/d/' || p.drive_id || '/view', 'Ada foto') FROM photos p WHERE p.uid = records.uid) AS foto
   FROM records
   WHERE status <> 'Dihapus'
 )
@@ -55,7 +58,7 @@ SELECT
   round(kg / qty, 3) AS "Berat", round(kg, 3) AS "Total Berat",
   data->>'asal' AS "Asal reject", data->>'defect' AS "Jenis defect", data->>'kategori' AS "category defect",
   qty AS "Jumlah Pipa Reject", data->>'rak' AS "Asal Rak", data->>'tumpak' AS "Nomor Tumpak",
-  CASE WHEN foto THEN 'Ada foto' END AS "Gambar Pipa Reject", data->>'warna' AS "Warna Coretan",
+  foto AS "Gambar Pipa Reject", data->>'warna' AS "Warna Coretan",
   harga AS "Harga", COALESCE(total, 0) AS "Total Harga", data->>'nosj' AS "No. SJ",
   regexp_replace(data->>'tglkirim', '^(\d{4})-(\d\d)-(\d\d)$', '\2/\3/\1') AS "Tgl Pengiriman",
   regexp_replace(data->>'tglsampai', '^(\d{4})-(\d\d)-(\d\d)$', '\2/\3/\1') AS "Tgl Sampai",

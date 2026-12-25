@@ -118,6 +118,60 @@ test('Supabase: TLS aktif dan tabel tertutup untuk peran lain', async () => {
   assert.deepEqual(q.rows, []);
 });
 
+test('foto di Google Drive lewat Apps Script', async t => {
+  const http = await import('node:http');
+  const vm = await import('node:vm');
+  const { readFile } = await import('node:fs/promises');
+  // Code.gs asli dijalankan dengan DriveApp tiruan
+  const files = new Map();
+  const iter = a => ({ i: 0, hasNext() { return this.i < a.length; }, next() { return a[this.i++]; } });
+  const folder = { getId: () => 'F', getName: () => 'Foto Reject', getFilesByName: n => iter([...files.values()].filter(f => f.name === n)),
+    createFile: blob => { const id = 'd' + (files.size + 1); const f = { ...blob, getId: () => id, getParents: () => iter([folder]), getBlob: () => ({ getBytes: () => blob.bytes }) }; files.set(id, f); return f; } };
+  const luar = { getParents: () => iter([]) };
+  const gs = vm.createContext({
+    DriveApp: { getFoldersByName: () => iter([folder]), createFolder: () => folder, getFileById: id => files.get(id) || luar },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    Utilities: { base64Decode: s => Buffer.from(s, 'base64'), base64Encode: b => Buffer.from(b).toString('base64'), newBlob: (bytes, mime, name) => ({ bytes, mime, name }) },
+    ContentService: { MimeType: {}, createTextOutput: s => ({ s, setMimeType() { return this; } }) },
+  });
+  const kunci = 'kunci-uji-1234567890';
+  vm.runInContext((await readFile(new URL('../../apps-script/Code.gs', import.meta.url), 'utf8')).replace('GANTI-DENGAN-KUNCI-ACAK', kunci), gs);
+  let mati = false;
+  const script = http.createServer(async (req, res) => {
+    let isi = '';
+    for await (const c of req) isi += c;
+    if (mati) return res.writeHead(500).end('<html>error</html>');
+    res.end(gs.doPost({ postData: { contents: isi } }).s);
+  });
+  await new Promise(r => script.listen(0, r));
+  const app = await createApp({ databaseUrl: process.env.DATABASE_URL, redisUrl: process.env.REDIS_URL, adminPassword: 'rahasia-admin', driveUrl: `http://localhost:${script.address().port}`, driveKey: kunci });
+  await app.pool.query('TRUNCATE photos, records, master, kv; DELETE FROM passwords WHERE nama<>\'Admin\'');
+  await app.redis.flushDb?.();
+  await new Promise(r => app.server.listen(0, r));
+  t.after(async () => { script.close(); await app.close(); });
+  const base = `http://localhost:${app.server.address().port}`;
+  const token = (await (await fetch(base + '/login', { method: 'POST', body: JSON.stringify({ nama: 'Admin', password: 'rahasia-admin' }) })).json()).token;
+  const call = (method, path, body) => fetch(base + path, { method, body, headers: { Authorization: `Bearer ${token}` } });
+  await call('POST', '/import', JSON.stringify({ uid: 'uid-drive-001', tgl: '2026-12-25', asal: 'Produksi', plant: 'Plant Cibitung', pic: 'x', jenis: 'Pipa Standart', item: 'A', defect: 'Basah', kategori: 'K', qty: '1', status: 'Menunggu Admin' }));
+  const webp = Buffer.from('RIFF\x04\x00\x00\x00WEBPxxxx', 'latin1');
+
+  assert.deepEqual(await (await call('GET', '/health?cek=drive')).json(), { ok: true, foto: 'google-drive' });
+  mati = true;
+  assert.equal((await call('PUT', '/records/uid-drive-001/photo', webp)).status, 424);
+  mati = false;
+  assert.equal((await call('PUT', '/records/uid-drive-001/photo', webp)).status, 200);
+  assert.equal((await call('PUT', '/records/uid-drive-001/photo', webp)).status, 200); // kirim ulang
+  assert.equal(files.size, 1);
+  const row = (await app.pool.query('SELECT bytes, drive_id FROM photos')).rows[0];
+  assert.deepEqual([row.bytes, row.drive_id], [null, 'd1']);
+  assert.deepEqual(Buffer.from(await (await call('GET', '/records/uid-drive-001/photo')).arrayBuffer()), webp);
+  assert.equal((await app.pool.query('SELECT "Gambar Pipa Reject" AS g FROM rekap_temuan')).rows[0].g, 'https://drive.google.com/file/d/d1/view');
+  // file di luar folder foto dan kunci salah ditolak
+  const tanya = o => JSON.parse(gs.doPost({ postData: { contents: JSON.stringify(o) } }).s);
+  assert.ok(tanya({ kunci, aksi: 'ambil', id: 'lain' }).error);
+  assert.equal(tanya({ kunci: 'salah', aksi: 'cek' }).error, 'Kunci salah');
+});
+
 test('view rekap_temuan sama dengan kolom sheet', async () => {
   const pg = (await import('pg')).default;
   const { readFile } = await import('node:fs/promises');

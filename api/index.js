@@ -7,6 +7,8 @@ const siap = () => (app ??= createApp({
   redisUrl: process.env.REDIS_URL, // opsional
   adminUser: process.env.ADMIN_USER || undefined,
   adminPassword: process.env.ADMIN_PASSWORD,
+  driveUrl: process.env.DRIVE_SCRIPT_URL,
+  driveKey: process.env.DRIVE_SECRET,
   migrate: 'sekali',
   poolSize: 3,
 }).catch(e => { app = null; throw e; }));
