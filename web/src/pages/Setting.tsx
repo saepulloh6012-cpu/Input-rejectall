@@ -2,14 +2,16 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { putKv } from '../db';
 import { BAGIAN, J, KELOMPOK, lines, P, plantList, ROLES, users, type Master, type User } from '../domain';
 import { enqueue } from '../sync';
+import { bacaExcel, unduhTemplate } from '../excel';
+import { gabung } from '../impor';
 
 const TAB = ['Jenis item', 'PIC', 'Coretan', 'Item', 'Defect', 'User', 'Rak'];
 /** w: lebar kolom di layar lebar. setengah: di HP berbagi baris dengan kolom sebelah. */
-type Col = { t: string; o?: readonly string[]; pilih?: readonly string[]; aktif?: (baris: string[]) => boolean; num?: boolean; w?: string; setengah?: boolean };
+type Col = { t: string; o?: readonly string[]; pilih?: readonly string[]; aktif?: (baris: string[]) => boolean; num?: boolean; kunci?: boolean; w?: string; setengah?: boolean };
 const HAPUS = 'M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5';
 
 /** Tabel berbasis teks "a|b|c" per baris. Baris kosong tidak ikut tersimpan. */
-function Tabel({ judul, info, cols, value, onChange }: { judul: string; info: string; cols: Col[]; value: string; onChange: (v: string) => void }) {
+function Tabel({ judul, berkas = judul, info, cols, value, onChange }: { judul: string; berkas?: string; info: string; cols: Col[]; value: string; onChange: (v: string) => void }) {
   const id = useRef(0);
   const row = (v: string[]) => ({ id: ++id.current, v: cols.map((c, i) => v[i] || c.o?.[0] || '') });
   const [rows, setRows] = useState(() => lines(value).map(l => row(l.split('|'))));
@@ -18,15 +20,39 @@ function Tabel({ judul, info, cols, value, onChange }: { judul: string; info: st
     onChange(next.filter(r => r.v.some((x, i) => !cols[i].o && x.trim())).map(r => r.v.map(x => x.replace(/[|\n]/g, ' ').trim()).join('|')).join('\n'));
   };
   const satu = cols.length === 1;
+  const [batas, setBatas] = useState(50); // daftar ribuan baris tidak dirender sekaligus
+  const [laporan, setLaporan] = useState<{ teks: string; salah: string[] } | null>(null);
+  const kolom = satu ? [{ ...cols[0], kunci: true }] : cols;
+  const nilaiRows = () => rows.map(r => r.v).filter(v => v.some((x, i) => !cols[i].o && x.trim()));
+  async function impor(file?: File) {
+    if (!file) return;
+    setLaporan({ teks: 'Membaca file…', salah: [] });
+    try {
+      const h = gabung(kolom, nilaiRows(), await bacaExcel(file));
+      if (h.baru || h.diperbarui) commit(h.rows.map(row));
+      setCari('');
+      setLaporan({
+        teks: `${h.baru} baru, ${h.diperbarui} diperbarui, ${h.sama} sudah ada (tidak digandakan)${h.salah.length ? `, ${h.salah.length} dilewati` : ''}.${h.baru || h.diperbarui ? ' Tekan Simpan perubahan.' : ''}`,
+        salah: h.salah.slice(0, 5),
+      });
+    } catch (e) {
+      setLaporan({ teks: `Gagal import: ${/Kolom /.test((e as Error).message) ? (e as Error).message : 'file tidak bisa dibaca. Pakai file .xlsx.'}`, salah: [] });
+    }
+  }
   const [cari, setCari] = useState('');
   const kata = cari.trim().toLowerCase();
   const tampil = rows.map((r, n) => ({ r, n })).filter(x => !kata || x.r.v.join(' ').toLowerCase().includes(kata));
   return (
     <div className={'card grup' + (satu ? ' satu' : '')} style={{ '--kolom': cols.filter(c => !c.pilih).map(c => c.w || 'minmax(0,1fr)').join(' ') } as CSSProperties}>
       <div className="ch"><b>{judul}<em>{rows.length}</em></b><small>{info}</small></div>
+      <div className="excel-alat">
+        <button type="button" onClick={() => unduhTemplate(cols.map(c => c.t), nilaiRows(), `template-${berkas}.xlsx`.toLowerCase().replace(/\s+/g, '-')).catch(() => setLaporan({ teks: 'Template tidak bisa dibuat. Coba lagi saat online.', salah: [] }))}>Template Excel</button>
+        <label>Import Excel<input type="file" accept=".xlsx" aria-label={`Import Excel ${judul}`} onChange={e => { impor(e.target.files?.[0]); e.target.value = ''; }} /></label>
+      </div>
+      {laporan && <div className="laporan" role="status"><p>{laporan.teks}</p>{laporan.salah.map(x => <small key={x}>{x}</small>)}</div>}
       {rows.length > 8 && <input type="search" className="cari" aria-label={`Cari di ${judul}`} placeholder="Cari…" value={cari} onChange={e => setCari(e.target.value)} />}
       {!tampil.length && <p className="kosong">{rows.length ? 'Tidak ada yang cocok.' : 'Belum ada isi.'}</p>}
-      {tampil.map(({ r, n }) => (
+      {tampil.slice(0, batas).map(({ r, n }) => (
         <div className="tr" key={r.id}>
           {!satu && <span className="no">Baris {n + 1}</span>}
           {cols.map((c, i) => {
@@ -58,7 +84,8 @@ function Tabel({ judul, info, cols, value, onChange }: { judul: string; info: st
           </button>
         </div>
       ))}
-      <button type="button" className="add" onClick={() => { setCari(''); setRows([...rows, row([])]); }}>+ Tambah baris</button>
+      {tampil.length > batas && <button type="button" className="add" onClick={() => setBatas(batas + 200)}>Tampilkan lagi ({tampil.length - batas} baris)</button>}
+      <button type="button" className="add" onClick={() => { setCari(''); setBatas(rows.length + 1); setRows([...rows, row([])]); }}>+ Tambah baris</button>
     </div>
   );
 }
@@ -141,15 +168,15 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
             {J.map(j => <label className="sw" key={j}><span>{j}<small>{Object.keys(KELOMPOK).filter(g => g !== j && KELOMPOK[g].some(s => s.jenis === j)).join(', ')}</small></span><input type="checkbox" checked={d.jenis!.includes(j)} onChange={e => cfg({ jenis: J.filter(y => (y === j ? e.target.checked : d.jenis!.includes(y))) })} /></label>)}
           </div>
         )}
-        {tab === 1 && <Tabel key={key} judul="Daftar PIC" info={`Nama yang bisa dipilih di ${plant}.`} cols={[{ t: 'Nama PIC' }]} value={d.pic} onChange={v => cfg({ pic: v })} />}
-        {tab === 2 && <Tabel key={key} judul="Warna coretan" info={`Standar coretan ${plant}.`} cols={[{ t: 'Warna' }]} value={d.warna} onChange={v => cfg({ warna: v })} />}
-        {tab === 3 && <Tabel key={key} judul="Master item" info={`Item, article number, harga, dan berat di ${plant}.`} cols={[{ t: 'Jenis', o: J, w: '150px' }, { t: 'Nama item', w: 'minmax(0,2.4fr)' }, { t: 'Article number' }, { t: 'Harga (Rp)', num: true, setengah: true, w: '110px' }, { t: 'Berat (kg)', num: true, setengah: true, w: '90px' }]} value={d.item} onChange={v => cfg({ item: v })} />}
+        {tab === 1 && <Tabel key={key} judul="Daftar PIC" berkas={`pic ${plant}`} info={`Nama yang bisa dipilih di ${plant}.`} cols={[{ t: 'Nama PIC' }]} value={d.pic} onChange={v => cfg({ pic: v })} />}
+        {tab === 2 && <Tabel key={key} judul="Warna coretan" berkas={`warna ${plant}`} info={`Standar coretan ${plant}.`} cols={[{ t: 'Warna' }]} value={d.warna} onChange={v => cfg({ warna: v })} />}
+        {tab === 3 && <Tabel key={key} judul="Master item" berkas={`item ${plant}`} info={`Item, article number, harga, dan berat di ${plant}.`} cols={[{ t: 'Jenis', o: J, w: '150px', kunci: true }, { t: 'Nama item', w: 'minmax(0,2.4fr)', kunci: true }, { t: 'Article number' }, { t: 'Harga (Rp)', num: true, setengah: true, w: '110px' }, { t: 'Berat (kg)', num: true, setengah: true, w: '90px' }]} value={d.item} onChange={v => cfg({ item: v })} />}
         {tab === 4 && <>
-          <Tabel key={`defect-${versi}`} judul="Jenis defect" info="Berlaku untuk semua plant, sesuai asal reject." cols={[{ t: 'Asal reject' }, { t: 'Jenis defect' }, { t: 'Jenis fisik', o: ['Semua', 'Pipa', 'Fitting'] }]} value={m.defect} onChange={v => touch({ ...m, defect: v })} />
-          <Tabel key={`kategori-${versi}`} judul="Category defect" info="Pilih jenis item untuk tiap category. Semua = muncul di semua jenis." cols={[{ t: 'Category' }, { t: 'Berlaku untuk', o: ['Semua', ...J] }]} value={m.kategori || ''} onChange={v => touch({ ...m, kategori: v })} />
+          <Tabel key={`defect-${versi}`} judul="Jenis defect" info="Berlaku untuk semua plant, sesuai asal reject." cols={[{ t: 'Asal reject', kunci: true }, { t: 'Jenis defect', kunci: true }, { t: 'Jenis fisik', o: ['Semua', 'Pipa', 'Fitting'] }]} value={m.defect} onChange={v => touch({ ...m, defect: v })} />
+          <Tabel key={`kategori-${versi}`} judul="Category defect" info="Pilih jenis item untuk tiap category. Semua = muncul di semua jenis." cols={[{ t: 'Category', kunci: true }, { t: 'Berlaku untuk', o: ['Semua', ...J], kunci: true }]} value={m.kategori || ''} onChange={v => touch({ ...m, kategori: v })} />
         </>}
         {tab === 5 && <>
-          <Tabel key={`users-${versi}`} judul="Manajemen user" info="Nama, peran, plant, dan bagian tiap pengguna. Bagian berlaku untuk PIC dan SPV; tidak dipilih = semua." cols={[{ t: 'Nama', w: 'minmax(0,1.2fr)' }, { t: 'Peran', o: ROLES, w: '140px' }, { t: 'Plant', o: plantList(m) }, { t: 'Bagian', pilih: BAGIAN, aktif: v => v[1] === 'PIC' || v[1] === 'SPV' }]} value={m.users || ''} onChange={v => touch({ ...m, users: v })} />
+          <Tabel key={`users-${versi}`} judul="Manajemen user" info="Nama, peran, plant, dan bagian tiap pengguna. Bagian berlaku untuk PIC dan SPV; tidak dipilih = semua." cols={[{ t: 'Nama', w: 'minmax(0,1.2fr)', kunci: true }, { t: 'Peran', o: ROLES, w: '140px' }, { t: 'Plant', o: plantList(m) }, { t: 'Bagian', pilih: BAGIAN, aktif: v => v[1] === 'PIC' || v[1] === 'SPV' }]} value={m.users || ''} onChange={v => touch({ ...m, users: v })} />
           {setPassword && (
             <div className="card sandi">
               <div className="ch"><b>Kata sandi user</b><small>Simpan perubahan user dulu, lalu atur sandinya (min. 8 karakter).</small></div>
@@ -161,7 +188,7 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
           )}
         </>}
         {tab === 6 && <>
-          <Tabel key={key + rakKe} judul="Master rak" info={`Rak yang bisa dipilih di ${plant}.`} cols={[{ t: 'Kode rak' }]} value={d.rak || ''} onChange={v => cfg({ rak: v })} />
+          <Tabel key={key + rakKe} judul="Master rak" berkas={`rak ${plant}`} info={`Rak yang bisa dipilih di ${plant}.`} cols={[{ t: 'Kode rak' }]} value={d.rak || ''} onChange={v => cfg({ rak: v })} />
           <div className="card sandi">
             <label htmlFor="massal">Tambah banyak sekaligus (satu rak per baris)</label>
             <textarea id="massal" rows={3} value={massal} onChange={e => setMassal(e.target.value)} />

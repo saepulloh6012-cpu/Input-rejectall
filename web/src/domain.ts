@@ -64,7 +64,13 @@ const fisikItem = new Map(katalog.item.map(r => [r[2], r[0] === 'Kelox' && pipa(
 export function items(m: Master, plant: string, jenis: string) {
   const sendiri = lines(m.plant[plant]?.item).map(cols).filter(x => x[0] === jenis && x[1]);
   const ada = new Set(sendiri.map(x => x[1]));
-  return [...sendiri, ...(perJenis.get(jenis) || []).filter(r => !ada.has(r[2])).map(tuple)];
+  const sheet = new Map((perJenis.get(jenis) || []).map(r => [r[2], tuple(r)]));
+  // item sheet yang diisi ulang Admin (mis. harga lewat import): sel kosong tetap memakai data sheet
+  const gabungan = sendiri.map(x => {
+    const k = sheet.get(x[1]);
+    return k ? [x[0], x[1], x[2] || k[2], x[3] || '', x[4] || k[4], k[5]] : x;
+  });
+  return [...gabungan, ...[...sheet.values()].filter(r => !ada.has(r[1]))];
 }
 /** Sub kategori sebuah kelompok yang punya item dan jenisnya aktif di plant itu. */
 export function subKelompok(m: Master, plant: string, kelompok: string): Sub[] {

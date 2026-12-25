@@ -299,6 +299,60 @@ with sync_playwright() as p:
         expect(p4.locator('#v-jenis .seg button')).to_have_count(1)  # hanya bagiannya
         expect(p4.locator('#v-jenis .seg button.on')).to_contain_text('Fitting')
 
+    if not ONLINE:
+        # template Excel diunduh, lalu diimport: data yang sama tidak digandakan
+        import zipfile
+        c5, p5 = buka()
+        masuk(p5, 'Admin')
+        tab(p5, 'Setting')
+        p5.locator('.tabs button', has_text='Rak').click()
+
+        def unduh():
+            with p5.expect_download() as d:
+                p5.get_by_role('button', name='Template Excel').click()
+            return d.value.path()
+
+        def xlsx(baris):
+            from xml.sax.saxutils import escape
+            tujuan = pathlib.Path(tempfile.mkdtemp()) / 'i.xlsx'
+            asal = zipfile.ZipFile(unduh())
+            data = ''.join('<row r="%d">%s</row>' % (n + 1, ''.join('<c r="%s%d" t="inlineStr"><is><t>%s</t></is></c>' % ('ABCDE'[i], n + 1, escape(str(v))) for i, v in enumerate(r))) for n, r in enumerate(baris))
+            with zipfile.ZipFile(tujuan, 'w') as z:
+                for f in asal.namelist():
+                    isi_file = asal.read(f)
+                    if f.startswith('xl/worksheets/sheet'):
+                        isi_file = __import__('re').sub(rb'<sheetData>.*</sheetData>', lambda _: ('<sheetData>%s</sheetData>' % data).encode(), isi_file, flags=__import__('re').S)
+                    z.writestr(f, isi_file)
+            return str(tujuan)
+
+        def impor(judul, file, harap):
+            p5.set_input_files(f'input[aria-label="Import Excel {judul}"]', file)
+            expect(p5.locator('.laporan p')).to_contain_text(harap)
+
+        awal = p5.locator('#mf .tr').count()
+        impor('Master rak', unduh(), f'0 baru, 0 diperbarui, {awal} sudah ada')  # template apa adanya
+        file = xlsx([['Kode rak'], ['BARU-01'], ['baru-01 '], ['CONTOH Rak CBT A-01'], ['BARU-02']])
+        impor('Master rak', file, '2 baru, 0 diperbarui, 1 sudah ada')
+        impor('Master rak', file, '0 baru, 0 diperbarui, 3 sudah ada')
+        expect(p5.locator('#mf .tr')).to_have_count(awal + 2)
+        impor('Master rak', xlsx([['Salah'], ['x']]), 'Kolom Kode rak tidak ada')
+
+        p5.locator('.tabs button', has_text='Item').click()
+        n = p5.locator('#mf .tr').count()
+        judul = ['Jenis', 'Nama item', 'Article number', 'Harga (Rp)', 'Berat (kg)']
+        impor('Master item', xlsx([judul, ['Fitting', 'SOCKET AW 1/2"', '', '2500', ''], ['fitting', 'socket aw 1/2"', '', '3000', ''], ['Tidak Ada', 'x', '', '', '']]), '1 baru, 0 diperbarui, 0 sudah ada (tidak digandakan), 1 dilewati')
+        impor('Master item', xlsx([judul, ['Fitting', 'SOCKET AW 1/2"', '', '4000', '']]), '0 baru, 1 diperbarui')
+        expect(p5.locator('#mf .tr')).to_have_count(n + 1)
+        p5.click('#save')
+        expect(p5.locator('#sm')).to_contain_text('tersimpan')
+        # harga hasil import terpakai; article dan berat dari sheet tidak hilang
+        masuk(p5, 'Nama PIC Cbt')
+        jawab(p5, 'asal', 'Produksi')
+        jawab(p5, 'jenis', __import__('re').compile('^Fitting$'))
+        jawab(p5, 'sub', 'Fitting Lokal')
+        jawab(p5, 'item', 'SOCKET AW 1/2"')
+        expect(p5.locator('#artikel')).to_have_value('20014101022000')
+
     assert not errs, errs
     b.close()
     print('LULUS', 'online' if ONLINE else 'lokal')

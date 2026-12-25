@@ -12,3 +12,16 @@ export async function unduhExcel(list: Rec[], nama: string) {
   }));
   await tulis([judul, ...isi], { columns: judul.map(k => ({ width: k.value === 'Nama Item' ? 44 : 18 })), stickyRowsCount: 1 }).toFile(nama);
 }
+
+/** Template = judul kolom ditambah isi saat ini, jadi bisa diedit lalu diimport kembali. */
+export async function unduhTemplate(judul: string[], isi: string[][], nama: string) {
+  const { default: tulis } = await import('write-excel-file/browser');
+  const teks = (value: string) => (value ? { value, type: String } : null);
+  await tulis([judul.map(value => ({ value, type: String, fontWeight: 'bold' as const })), ...isi.map(r => judul.map((_, i) => teks(r[i] || '')))],
+    { columns: judul.map(t => ({ width: t === 'Nama item' ? 48 : 22 })), stickyRowsCount: 1 }).toFile(nama);
+}
+
+export async function bacaExcel(file: File): Promise<unknown[][]> {
+  const { readSheet } = await import('read-excel-file/browser');
+  return readSheet(file);
+}

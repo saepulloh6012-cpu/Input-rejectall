@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-26: Setting: Template Excel dan Import Excel untuk semua daftar (item, rak, dll). Data yang sama tidak digandakan, hanya diperbarui.
+
 - 2026-12-25: Bagian per user (Pipa Standart, Pipa Project, Fitting): PIC input dan SPV melihat/mengelola sesuai bagiannya, diatur di Setting.
 
 - Data: saring Pipa/Fitting dan plant, unduh hasil saringan ke Excel.
