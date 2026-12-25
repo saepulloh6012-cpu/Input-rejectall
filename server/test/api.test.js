@@ -86,9 +86,21 @@ test('API: hak akses, alur validasi, sinkron, foto', async t => {
   assert.equal((await call(admin, 'POST', '/password', { nama: 'Admin', password: own })).status, 200);
   assert.equal((await call(admin, 'GET', '/records')).status, 200);
 
+  // ganti sandi sendiri: perlu sandi lama, sesi lain dicabut, sesi ini tetap
+  const [s1, s2] = [await login('SpvL', 'sandi-SpvL-1'), await login('SpvL', 'sandi-SpvL-1')];
+  assert.equal((await call(s1, 'POST', '/password/saya', { lama: 'salah', baru: 'sandi-baru-99' })).status, 400);
+  assert.equal((await call(s1, 'POST', '/password/saya', { lama: 'sandi-SpvL-1', baru: 'pendek' })).status, 400);
+  assert.equal((await call(s1, 'POST', '/password/saya', { lama: 'sandi-SpvL-1', baru: 'sandi-baru-99' })).status, 200);
+  assert.equal((await call(s1, 'GET', '/records')).status, 200);
+  assert.equal((await call(s2, 'GET', '/records')).status, 401);
+  assert.ok(await login('SpvL', 'sandi-baru-99'));
+  assert.equal((await call(spvC, 'GET', '/akun')).status, 403);
+  assert.ok((await call(admin, 'GET', '/akun')).body.nama.includes('Sari'));
+
   // user yang dihapus kehilangan akses; percobaan sandi dibatasi
   await call(admin, 'PUT', '/master', { master: { ...m, users: users.replace('Sari|PIC|Plant Lemah Abang\n', '') }, version: (await call(admin, 'GET', '/master')).body.version });
   assert.equal((await call(sari, 'GET', '/records')).status, 401);
+  assert.ok(!(await call(admin, 'GET', '/akun')).body.nama.includes('Sari'));
   for (let i = 0; i < 10; i++) await login('Budi', 'salah');
   assert.equal((await call(null, 'POST', '/login', { nama: 'Budi', password: 'sandi-Budi-1' })).status, 429);
 });

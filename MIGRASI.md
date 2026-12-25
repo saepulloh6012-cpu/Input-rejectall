@@ -35,6 +35,12 @@ Opsional: `ADMIN_USER` (bawaan `Admin`), `DATABASE_CA` (isi sertifikat CA dari S
 
 Buka alamat Vercel di HP yang datanya paling lengkap, masuk sebagai `Admin`.
 
+Cara lain untuk `DATABASE_URL`: pasang integrasi Supabase di Vercel; variabel `POSTGRES_URL` yang dibuatnya juga dibaca.
+
+Layar Masuk menampilkan **Server tersambung** bila Vercel dan Supabase sudah terhubung.
+
+Lupa sandi Admin: di Supabase SQL Editor jalankan `DELETE FROM passwords WHERE nama='Admin';`, lalu Redeploy di Vercel (sandi kembali ke `ADMIN_PASSWORD`).
+
 ## 4. Pindahkan data
 
 1. **Data** → **Cadangkan dan pulihkan data** → pilih `cadangan-reject.json`.

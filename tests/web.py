@@ -67,6 +67,7 @@ with sync_playwright() as p:
 
     ctx, pg = buka(seed=[LAMA])
     if ONLINE:
+        expect(pg.locator('.login')).to_contain_text('Server tersambung')
         masuk(pg, 'Admin', 'rahasia-admin')
         pg.get_by_role('button', name='Unggah data lama di HP ini').click()
         expect(pg.locator('#toast')).to_contain_text('1 data lama')
@@ -74,6 +75,7 @@ with sync_playwright() as p:
         pg.click('#save')
         expect(pg.locator('#sm')).to_contain_text('tersimpan')
         pg.locator('.tabs button', has_text='User').click()
+        expect(pg.locator('#mf')).to_contain_text('belum ada sandi): Nama PIC Cbt')
         for nama in ('Nama PIC Cbt', 'SPV Cibitung'):
             pg.select_option('select[aria-label=User]', nama)
             pg.fill('input[aria-label="Kata sandi baru"]', 'sandi-uji-123')
@@ -228,6 +230,18 @@ with sync_playwright() as p:
         tab(pg, 'Data')  # panel tetap terbuka karena tab tidak dipasang ulang
         pg.get_by_role('button', name='Hapus data contoh').click()
         expect(pg.locator('[aria-label="Status"] option').first).to_have_text(asli)
+
+    if ONLINE:
+        # ganti sandi sendiri, lalu masuk dengan sandi baru di HP yang belum pernah dipakai
+        c2, p2 = buka()
+        masuk(p2, 'SPV Cibitung')
+        p2.click('#sandi')
+        p2.fill('input[name=lama]', 'sandi-uji-123')
+        p2.fill('input[name=baru]', 'sandi-baru-456')
+        p2.get_by_role('button', name='Simpan sandi baru').click()
+        expect(p2.locator('#toast')).to_contain_text('Kata sandi diganti')
+        c3, p3 = buka()
+        masuk(p3, 'SPV Cibitung', 'sandi-baru-456')
 
     assert not errs, errs
     b.close()

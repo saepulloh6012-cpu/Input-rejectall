@@ -90,6 +90,15 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     need(user, 401, 'Silakan masuk lagi');
     return { ...user, token };
   }
+  /** Cabut semua sesi satu user, kecuali sesi yang sedang dipakai. */
+  async function cabut(nama, kecuali) {
+    const lama = (await redis.sMembers('sessions:' + nama)).filter(t => t !== kecuali);
+    if (lama.length) await redis.multi().del(lama.map(t => 'session:' + t)).sRem('sessions:' + nama, lama).exec();
+  }
+  async function simpanSandi(nama, password) {
+    need(String(password || '').length >= 8, 400, 'Kata sandi minimal 8 karakter');
+    await pool.query('INSERT INTO passwords VALUES ($1,$2) ON CONFLICT (nama) DO UPDATE SET hash=$2', [nama, await hash(String(password))]);
+  }
   const scope = u => (u.peran === 'PIC' ? ['oleh', u.nama] : u.peran === 'SPV' ? ['plant', u.plant] : u.peran === 'SPV QA' ? ['asal', 'Produksi'] : null);
   // asal ada di dalam data (JSON), oleh dan plant adalah kolom tabel
   const visible = (u, r) => !scope(u) || (scope(u)[0] === 'asal' ? r.data.asal : r[scope(u)[0]]) === scope(u)[1];
@@ -135,12 +144,28 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       need(admin.peran === 'Admin', 403, 'Khusus Admin');
       const { nama, password } = await json(req, 2000);
       need(await findUser(nama), 400, 'User belum ada di server. Simpan daftar user dulu.');
-      need(String(password || '').length >= 8, 400, 'Kata sandi minimal 8 karakter');
-      await pool.query('INSERT INTO passwords VALUES ($1,$2) ON CONFLICT (nama) DO UPDATE SET hash=$2', [nama, await hash(password)]);
-      // sandi diganti: semua sesi lama user itu dicabut (kecuali sesi yang sedang dipakai)
-      const lama = (await redis.sMembers('sessions:' + nama)).filter(t => t !== admin.token);
-      if (lama.length) await redis.multi().del(lama.map(t => 'session:' + t)).sRem('sessions:' + nama, lama).exec();
+      await simpanSandi(nama, password);
+      // sandi diganti: semua sesi lama user itu dicabut
+      await cabut(nama, admin.token);
       return {};
+    }],
+    ['POST', /^\/password\/saya$/, async req => {
+      const u = await auth(req);
+      const { lama, baru } = await json(req, 2000);
+      const key = `fail:${u.nama}`;
+      need(+(await redis.get(key)) < 10, 429, 'Terlalu banyak percobaan. Coba lagi 15 menit.');
+      const row = (await pool.query('SELECT hash FROM passwords WHERE nama=$1', [u.nama])).rows[0];
+      if (!row || !(await verify(String(lama), row.hash))) {
+        await redis.multi().incr(key).expire(key, 900).exec();
+        throw new Fail(400, 'Kata sandi lama salah'); // bukan 401: sesi tidak ikut diputus
+      }
+      await simpanSandi(u.nama, baru);
+      await cabut(u.nama, u.token);
+      return {};
+    }],
+    ['GET', /^\/akun$/, async req => {
+      need((await auth(req)).peran === 'Admin', 403, 'Khusus Admin');
+      return { nama: (await pool.query('SELECT nama FROM passwords')).rows.map(r => r.nama) };
     }],
     ['GET', /^\/master$/, async (req, _, url) => {
       await auth(req);
@@ -156,6 +181,12 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
         : await pool.query('INSERT INTO master VALUES (1,1,$1) ON CONFLICT DO NOTHING RETURNING version', [m]);
       need(res.rowCount, 409, 'Master sudah diubah dari perangkat lain. Ulangi perubahan Anda.');
       await redis.del('master');
+      // user yang dihapus: sandinya ikut dibuang, jadi nama yang sama tidak mewarisi sandi lama
+      if (typeof m.users === 'string') {
+        const nama = m.users.split('\n').map(l => l.split('|')[0].trim()).filter(Boolean);
+        const buang = await pool.query('DELETE FROM passwords WHERE nama <> $1 AND NOT (nama = ANY($2)) RETURNING nama', [adminUser, nama]);
+        for (const r of buang.rows) await cabut(r.nama);
+      }
       return { version: res.rows[0].version };
     }],
     ['GET', /^\/records$/, async (req, _, url) => {

@@ -30,6 +30,7 @@ export async function login(nama: string, password: string) {
     await putKv('cacheOwner', s.nama);
   }
   await putKv('session', s);
+  await pullMaster().catch(() => {}); // HP baru langsung memakai konfigurasi server
   return s;
 }
 export async function logout() {
@@ -84,14 +85,17 @@ async function push(me: string) {
   }
 }
 
+async function pullMaster() {
+  if ((await (await db).getAll('outbox')).some(o => o.t === 'master')) return; // perubahan lokal belum terkirim
+  const have = (await getKv<number>('masterVersion')) || 0;
+  const body: { version: number; master: Master | null } = await (await api(`/master?have=${have}`)).json();
+  if (body.master) { await putKv('master', normalizeMaster(body.master)); await putKv('masterVersion', body.version); }
+}
+
 async function pull() {
   const d = await db;
   const pending = await d.getAll('outbox');
-  if (!pending.some(o => o.t === 'master')) {
-    const have = (await getKv<number>('masterVersion')) || 0;
-    const body: { version: number; master: Master | null } = await (await api(`/master?have=${have}`)).json();
-    if (body.master) { await putKv('master', normalizeMaster(body.master)); await putKv('masterVersion', body.version); }
-  }
+  await pullMaster();
   const busy = new Set(pending.map(o => ('uid' in o ? o.uid : '')));
   for (let more = true; more;) {
     const since = (await getKv<number>('rev')) || 0;

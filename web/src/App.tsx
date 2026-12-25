@@ -36,6 +36,7 @@ export default function App() {
   const notice = useQuery({ queryKey: ['notice'], queryFn: async () => (await getKv<string>('notice')) || '' }).data;
   const [tab, setTab] = useState<number | null>(null);
   const [toast, setToast] = useState('');
+  const [gantiSandi, setGantiSandi] = useState(false);
   const update = useUpdate();
   const dibuka = useRef(new Set<string>()); // halaman yang pernah dibuka, per user
   const posisi = useRef<Record<number, number>>({});
@@ -69,7 +70,10 @@ export default function App() {
         </div>
         <div className="who">
           {session ? (
-            <button id="akun" onClick={async () => { await logout(); setTab(null); qc.invalidateQueries(); }}>Keluar ({user.nama})</button>
+            <>
+              <button type="button" id="sandi" aria-pressed={gantiSandi} onClick={() => setGantiSandi(!gantiSandi)}>Sandi</button>
+              <button id="akun" onClick={async () => { await logout(); setTab(null); setGantiSandi(false); qc.invalidateQueries(); }}>Keluar ({user.nama})</button>
+            </>
           ) : (
             <select id="akun" aria-label="Masuk sebagai" value={user.nama} onChange={async e => { await putKv('user', e.target.value); setTab(null); qc.invalidateQueries({ queryKey: ['user'] }); }}>
               {[...new Set(list.map(u => u.plant))].map(p => (
@@ -91,6 +95,7 @@ export default function App() {
             try { setToast(`${await importLocal()} data lama diunggah.`); changed(); } catch (e) { setToast(`Unggah gagal: ${(e as Error).message}`); }
           }}>Unggah data lama di HP ini</button>
         )}
+        {session && gantiSandi && <GantiSandi onDone={() => { setGantiSandi(false); setToast('Kata sandi diganti.'); }} />}
         {/* Input tetap terpasang supaya isian tidak hilang saat pindah tab */}
         {boleh.includes(0) && <Input key={user.nama} hidden={aktif !== 0} master={master} user={user} onSaved={msg => { setToast(msg); changed(); }} />}
         {[1, 2, 3].filter(pernah).map(i => (
@@ -99,7 +104,8 @@ export default function App() {
               {i === 1 && user.peran === 'SPV QA' && <QA records={terlihat} />}
               {i === 1 && user.peran !== 'SPV QA' && <Data records={terlihat} user={user} onChanged={changed} onInput={() => go(0)} />}
               {i === 2 && <Setting master={master} user={user} onSaved={changed}
-                setPassword={session ? (nama, password) => api('/password', { method: 'POST', body: JSON.stringify({ nama, password }) }) : undefined} />}
+                setPassword={session ? (nama, password) => api('/password', { method: 'POST', body: JSON.stringify({ nama, password }) }) : undefined}
+                akunAda={session ? async () => (await (await api('/akun')).json()).nama : undefined} />}
               {i === 3 && <Dashboard records={records} plant={user.peran === 'SPV' ? user.plant : ''} aktif={aktif === 3} />}
             </Suspense>
           </div>
@@ -121,6 +127,7 @@ export default function App() {
 function Login({ onDone }: { onDone: () => void }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const server = useQuery({ queryKey: ['health'], queryFn: async () => { await api('/health'); return true; }, networkMode: 'always', staleTime: 0, retry: 1 });
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -132,10 +139,29 @@ function Login({ onDone }: { onDone: () => void }) {
   return (
     <form className="login" onSubmit={submit}>
       <h2>Masuk</h2>
+      <p role="status" className={server.isError ? 'err' : ''}>{server.isError ? `Server belum tersambung: ${server.error.message}` : server.data ? 'Server tersambung.' : 'Memeriksa server…'}</p>
       <label htmlFor="nama">Nama</label><input id="nama" name="nama" autoComplete="username" required />
       <label htmlFor="password">Kata sandi</label><input id="password" name="password" type="password" autoComplete="current-password" required />
       {err && <p className="err" role="alert">{err}</p>}
       <button className="go" disabled={busy}>{busy ? 'Memeriksa…' : 'Masuk'}</button>
+    </form>
+  );
+}
+
+function GantiSandi({ onDone }: { onDone: () => void }) {
+  const [err, setErr] = useState('');
+  return (
+    <form className="card" onSubmit={async e => {
+      e.preventDefault();
+      const f = new FormData(e.currentTarget);
+      try { await api('/password/saya', { method: 'POST', body: JSON.stringify({ lama: f.get('lama'), baru: f.get('baru') }) }); onDone(); }
+      catch (x) { setErr((x as Error).message); }
+    }}>
+      <div className="ch"><b>Ganti kata sandi</b><small>Minimal 8 karakter. Perangkat lain akan diminta masuk lagi.</small></div>
+      <label>Kata sandi lama<input name="lama" type="password" autoComplete="current-password" required /></label>
+      <label>Kata sandi baru<input name="baru" type="password" autoComplete="new-password" minLength={8} required /></label>
+      {err && <p className="err" role="alert">{err}</p>}
+      <button className="go">Simpan sandi baru</button>
     </form>
   );
 }

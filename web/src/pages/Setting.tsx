@@ -37,8 +37,12 @@ function Tabel({ judul, info, cols, value, onChange }: { judul: string; info: st
   );
 }
 
-type Props = { master: Master; user: User; onSaved: () => void; setPassword?: (nama: string, password: string) => Promise<unknown> };
-export default function Setting({ master, user, onSaved, setPassword }: Props) {
+type Props = {
+  master: Master; user: User; onSaved: () => void;
+  setPassword?: (nama: string, password: string) => Promise<unknown>;
+  akunAda?: () => Promise<string[]>; // nama yang sudah punya kata sandi di server
+};
+export default function Setting({ master, user, onSaved, setPassword, akunAda }: Props) {
   const [m, setM] = useState(master);
   const [dirty, setDirty] = useState(false);
   const [plant, setPlant] = useState(P[0]);
@@ -48,18 +52,30 @@ export default function Setting({ master, user, onSaved, setPassword }: Props) {
   const [rakKe, setRakKe] = useState(0);
   const [sm, setSm] = useState('');
   const [akun, setAkun] = useState({ nama: '', password: '' });
-  useEffect(() => { if (!dirty) setM(master); }, [master]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [versi, setVersi] = useState(0); // tabel dipasang ulang saat master baru masuk dari server
+  const [bentrok, setBentrok] = useState(false);
+  const diterima = useRef(master);
+  const muat = (x: Master) => { setM(x); setVersi(v => v + 1); setDirty(false); setBentrok(false); };
+  useEffect(() => {
+    if (master === diterima.current) return;
+    diterima.current = master;
+    if (dirty) setBentrok(true); else if (master !== m) muat(master);
+  }, [master]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [ada, setAda] = useState<string[]>();
+  const cekAkun = () => { akunAda?.().then(setAda, () => setAda(undefined)); };
+  useEffect(() => { if (tab === 5) cekAkun(); }, [tab, master]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tanpaSandi = ada ? users(master).filter(u => !ada.includes(u.nama)).map(u => u.nama) : [];
   const d = m.plant[plant];
   const touch = (next: Master) => { setM(next); setDirty(true); setSm('Ada perubahan yang belum disimpan.'); };
   const cfg = (p: Partial<typeof d>) => touch({ ...m, plant: { ...m.plant, [plant]: { ...d, ...p } } });
-  const key = `${plant}-${tab}`;
+  const key = `${plant}-${tab}-${versi}`;
 
   async function simpan() {
     const next = users(m).some(u => u.peran === 'Admin') ? m : { ...m, users: `${m.users}\nAdmin|Admin|${P[0]}` };
     try {
       await putKv('master', next);
       await enqueue({ t: 'master', by: user.nama });
-      setM(next); setDirty(false); setSm('Perubahan tersimpan.'); onSaved();
+      setM(next); setDirty(false); setBentrok(false); setSm('Perubahan tersimpan.'); onSaved();
     } catch { setSm('Gagal menyimpan. Penyimpanan HP mungkin penuh.'); }
   }
 
@@ -92,17 +108,18 @@ export default function Setting({ master, user, onSaved, setPassword }: Props) {
         {tab === 2 && <Tabel key={key} judul="Warna coretan" info={`Standar coretan ${plant}.`} cols={[{ t: 'Warna' }]} value={d.warna} onChange={v => cfg({ warna: v })} />}
         {tab === 3 && <Tabel key={key} judul="Master item" info={`Item, article number, harga, dan berat di ${plant}.`} cols={[{ t: 'Jenis', o: J }, { t: 'Nama item' }, { t: 'Article number' }, { t: 'Harga (Rp)', num: true }, { t: 'Berat (kg)', num: true }]} value={d.item} onChange={v => cfg({ item: v })} />}
         {tab === 4 && <>
-          <Tabel key="defect" judul="Jenis defect" info="Berlaku untuk semua plant, sesuai asal reject." cols={[{ t: 'Asal reject' }, { t: 'Jenis defect' }, { t: 'Jenis fisik', o: ['Semua', 'Pipa', 'Fitting'] }]} value={m.defect} onChange={v => touch({ ...m, defect: v })} />
-          <Tabel key="kategori" judul="Category defect" info="Pilih jenis item untuk tiap category. Semua = muncul di semua jenis." cols={[{ t: 'Category' }, { t: 'Berlaku untuk', o: ['Semua', ...J] }]} value={m.kategori || ''} onChange={v => touch({ ...m, kategori: v })} />
+          <Tabel key={`defect-${versi}`} judul="Jenis defect" info="Berlaku untuk semua plant, sesuai asal reject." cols={[{ t: 'Asal reject' }, { t: 'Jenis defect' }, { t: 'Jenis fisik', o: ['Semua', 'Pipa', 'Fitting'] }]} value={m.defect} onChange={v => touch({ ...m, defect: v })} />
+          <Tabel key={`kategori-${versi}`} judul="Category defect" info="Pilih jenis item untuk tiap category. Semua = muncul di semua jenis." cols={[{ t: 'Category' }, { t: 'Berlaku untuk', o: ['Semua', ...J] }]} value={m.kategori || ''} onChange={v => touch({ ...m, kategori: v })} />
         </>}
         {tab === 5 && <>
-          <Tabel key="users" judul="Manajemen user" info="Nama, peran, dan plant tiap pengguna." cols={[{ t: 'Nama' }, { t: 'Peran', o: ROLES }, { t: 'Plant', o: plantList(m) }]} value={m.users || ''} onChange={v => touch({ ...m, users: v })} />
+          <Tabel key={`users-${versi}`} judul="Manajemen user" info="Nama, peran, dan plant tiap pengguna." cols={[{ t: 'Nama' }, { t: 'Peran', o: ROLES }, { t: 'Plant', o: plantList(m) }]} value={m.users || ''} onChange={v => touch({ ...m, users: v })} />
           {setPassword && (
             <div className="card">
               <div className="ch"><b>Kata sandi user</b><small>Simpan perubahan user dulu, lalu atur sandinya (min. 8 karakter).</small></div>
-              <select aria-label="User" value={akun.nama} onChange={e => setAkun({ ...akun, nama: e.target.value })}><option value="">Pilih user</option>{users(master).map(u => <option key={u.nama}>{u.nama}</option>)}</select>
+              {tanpaSandi.length > 0 && <p className="err">Belum bisa masuk (belum ada sandi): {tanpaSandi.join(', ')}</p>}
+              <select aria-label="User" value={akun.nama} onChange={e => setAkun({ ...akun, nama: e.target.value })}><option value="">Pilih user</option>{users(master).map(u => <option key={u.nama} value={u.nama}>{u.nama}{tanpaSandi.includes(u.nama) ? ' (belum ada sandi)' : ''}</option>)}</select>
               <input type="password" aria-label="Kata sandi baru" autoComplete="new-password" value={akun.password} onChange={e => setAkun({ ...akun, password: e.target.value })} />
-              <button type="button" className="add" onClick={() => setPassword(akun.nama, akun.password).then(() => { setSm('Kata sandi disimpan.'); setAkun({ nama: '', password: '' }); }, e => setSm((e as Error).message))}>Simpan sandi</button>
+              <button type="button" className="add" onClick={() => setPassword(akun.nama, akun.password).then(() => { setSm('Kata sandi disimpan.'); setAkun({ nama: '', password: '' }); cekAkun(); }, e => setSm((e as Error).message))}>Simpan sandi</button>
             </div>
           )}
         </>}
@@ -120,6 +137,10 @@ export default function Setting({ master, user, onSaved, setPassword }: Props) {
           </div>
         </>}
       </div>
+      {bentrok && (
+        <p className="err" role="alert">Konfigurasi baru saja diubah dari perangkat lain. Menyimpan akan menimpanya.{' '}
+          <button type="button" className="add" onClick={() => { muat(master); setSm(''); }}>Muat yang terbaru</button></p>
+      )}
       <button type="button" className={'go' + (dirty ? ' dirty' : '')} id="save" onClick={simpan}>Simpan perubahan</button>
       <p id="sm" role="status">{sm}</p>
     </section>
