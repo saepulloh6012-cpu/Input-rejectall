@@ -2714,6 +2714,13 @@ path[data-cari]:hover,rect[data-cari]:hover,circle[data-cari]:hover{filter:brigh
 body:not(.satu-layar){--biru:#213a37;--bg:#f5f6f6;--line:#e7ebea;--radius:16px}
 body:not(.satu-layar) :is(.card,.insight,.kpis,.toolbar){box-shadow:0 1px 2px #10201d0a,0 8px 24px -12px #10201d1f}
 #rinci{border-radius:18px}
+/* mudah dibaca (pengguna 45+) */
+body:not(.satu-layar){--muted:#44524f}
+body:not(.satu-layar) :is(.hero__sub,.hero__stamp,.lompat a,.alert,.alert b,.kpi__label,.kpi__note,.delta,.legend span,.card__cap,.plantkartu__ket,.plantkartu__nilai small,.plantkartu__tanda,.hp-lagi,table td,table th,.chip,label){font-size:15px}
+body:not(.satu-layar) :is(.btn,.btn--kecil,.hp-lagi,.lompat a,.dd__tombol,.chip){min-height:48px;font-size:15px}
+body:not(.satu-layar) .lompat a{display:inline-flex;align-items:center}
+body:not(.satu-layar) svg text{font-size:14px}
+#rinci p{font-size:15px}#rinci header div{font-size:15px}
 </style>
 <dialog id="rinci" aria-labelledby="rinciJudul"></dialog>
 <script>

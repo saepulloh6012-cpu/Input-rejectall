@@ -289,3 +289,18 @@ section.lipat:last-of-type .lanjut{visibility:hidden;height:0;min-height:0;margi
 }
 .caridefect{margin-bottom:8px}
 .tambahplant{display:flex;gap:8px;margin-top:8px}.tambahplant input{flex:1;min-width:0}.tambahplant button{flex:none;min-height:44px;padding:0 14px}.tambahplant button:disabled{opacity:.5}
+/* ===== Mudah dibaca (pengguna 45+): tulisan min. 14px, abu lebih gelap, sasaran sentuh besar ===== */
+:root{--mut:#44524f}
+body{font-size:16px}
+.lipat>.sec small,.alat,.alat span,.hal span,.tgl,.card p,.card p.why,.card summary,.ringkas dt,.stat small,.mf small{font-size:15px}
+.badge,.lipat>.sec em,.nums small,.card small{font-size:14px}
+.ringkas dd,.nums b{font-size:17px}
+label,.lb{font-size:15px}
+.chips button{font-size:15px;min-height:48px}
+.chips{flex-wrap:wrap;mask-image:none;margin-left:0;margin-right:0}
+nav button{font-size:14px;min-height:56px}
+.card summary,.hal button,.mode button,.saring select{min-height:48px;font-size:15px}
+.card summary{display:list-item;padding-top:12px}
+.lembar .tbl table{font-size:14px}.lembar .tbl .cari input{font-size:14px;height:34px}.alat button{min-height:40px;font-size:15px}
+@media(min-width:900px){nav button{font-size:16px}}
+#ctx{font-size:14px}.chips{padding-left:0;padding-right:0}
