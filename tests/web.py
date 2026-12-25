@@ -22,8 +22,13 @@ def ke(pg, k):
 
 def jawab(pg, k, teks=None):
     ke(pg, k)
-    pilihan = pg.locator(f'#v-{k} button:not(.lanjut)')
+    buka = pg.locator(f'#v-{k} button.fld')
+    if buka.count():
+        buka.click()
+    pilihan = pg.locator('.pilih .isi button' if buka.count() else f'#v-{k} .seg button')
     (pilihan.filter(has_text=teks) if teks else pilihan).first.click()
+    if pg.locator('.pilih').count():
+        pg.locator('.pilih .tutup').click()
 
 
 def isi(pg):
@@ -136,7 +141,7 @@ with sync_playwright() as p:
         ke(pg, 'item')
         expect(pg.locator('#boxid')).to_have_value(box)
         expect(pg.locator('#artikel')).to_have_value(art)
-        expect(pg.locator('#v-item button.on')).to_contain_text(item)
+        expect(pg.locator('#v-item .fld')).to_contain_text(item)
         expect(pg.locator('#harga')).to_have_count(0)
     # relasi item → article: pilih item lain secara manual, barcode lama dilepas
     jawab(pg, 'item', 'CONTOH Fitting CBT')
@@ -147,15 +152,24 @@ with sync_playwright() as p:
     # hierarki: Jenis item = kelompok, Sub kategori = HDPE, Kelox, dst.
     def pilih(field, teks=None):
         ke(pg, field)
-        isi_opsi = pg.locator(f'#v-{field} button').all_text_contents()
+        if pg.locator(f'#v-{field} .fld').count():
+            pg.locator(f'#v-{field} .fld').click()
+            isi_opsi = pg.locator('.pilih .isi button').all_text_contents()
+            pg.locator('.pilih .tutup').click()
+        else:
+            isi_opsi = pg.locator(f'#v-{field} .seg button').all_text_contents()
+        isi_opsi = [x.strip() for x in isi_opsi]
         if teks:
             jawab(pg, field, teks)
         return isi_opsi
 
     def cari_item(kata):
-        ke(pg, 'item')
-        pg.fill('#v-item input[aria-label="Cari nama item"]', kata)
-        expect(pg.locator('#v-item .daftar button')).to_have_count(0)
+        pg.locator('#v-item .fld').click()
+        cari = pg.locator('.pilih input[aria-label="Cari"]')
+        if cari.count():
+            cari.fill(kata)
+        expect(pg.locator('.pilih .isi button').filter(has_text=kata)).to_have_count(0)
+        pg.locator('.pilih .tutup').click()
 
     jenis = pilih('jenis')
     assert 'Pipa Standart' in jenis and 'Pipa Retail' not in jenis, jenis
