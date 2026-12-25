@@ -496,3 +496,17 @@ nav button{font-size:12px}
 /* iOS memperbesar layar bila huruf isian di bawah 16px */
 @supports (-webkit-touch-callout:none){input,select,textarea{font-size:16px!important}}
 .saring .excel{background:var(--head);border-color:var(--head);color:#fff;font-weight:600}.saring .excel:disabled{opacity:.45}
+/* Bagian per user: beberapa pilihan */
+#p2 .tr .kolom{grid-column:1/-1;min-width:0;font-size:14px;font-weight:600}
+#p2 .tr .pilihan{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+#p2 .tr .pilihan button{flex:1 1 auto;min-height:44px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:14px}
+#p2 .tr .pilihan button.on{background:var(--head);border-color:var(--head);color:#fff}
+#p2 .tr .pilihan em{display:flex;align-items:center;min-height:44px;font-style:normal;font-weight:500;color:var(--mut)}
+@media(min-width:900px){
+  /* bagian di baris kedua, supaya nama, peran, dan plant tidak terpotong */
+  #p2 .tr .kolom{grid-column:1/-2;display:flex;align-items:center;gap:10px}
+  #p2 .tr .kolom>span{width:52px;flex:none}
+  #p2 .tr .pilihan{margin:0}#p2 .tr .pilihan button{flex:0 0 auto;min-height:40px;padding:0 16px}
+  #p2 .tr .pilihan em{min-height:40px}
+  #p2 .tr:has(.kolom){border-radius:0;padding-bottom:12px;border-bottom:1px solid var(--hair);margin-bottom:12px}
+}

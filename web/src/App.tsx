@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { allRecords, db, getKv, getMaster, putKv } from './db';
-import { users, type Role, type User } from './domain';
+import { dalamBagian, users, type Role, type User } from './domain';
 import { api, importLocal, login, logout, ONLINE_MODE, sync, type Session } from './sync';
 import Input from './pages/Input';
 import { useUpdate } from './update';
@@ -46,7 +46,8 @@ export default function App() {
   if (ONLINE_MODE && !session) return <Login onDone={() => { setTab(null); qc.invalidateQueries(); }} />;
 
   const list = users(master);
-  const user: User = session ?? list.find(u => u.nama === localName) ?? list[0];
+  // peran, plant, dan bagian mengikuti master terbaru, bukan yang tersimpan saat login
+  const user: User = session ? list.find(u => u.nama === session.nama) ?? session : list.find(u => u.nama === localName) ?? list[0];
   const boleh = BOLEH[user.peran] || [1];
   const aktif = tab !== null && boleh.includes(tab) ? tab : boleh[0];
   dibuka.current.add(`${user.nama}:${aktif}`);
@@ -56,7 +57,7 @@ export default function App() {
     setTab(i);
     requestAnimationFrame(() => scrollTo(0, i === aktif ? 0 : posisi.current[i] || 0));
   };
-  const terlihat = records.filter(r => r.status !== 'Dihapus' && (user.peran === 'PIC' ? r.oleh === user.nama : user.peran === 'SPV' ? r.plant === user.plant : user.peran === 'SPV QA' ? r.asal === 'Produksi' : true));
+  const terlihat = records.filter(r => r.status !== 'Dihapus' && (user.peran === 'PIC' ? r.oleh === user.nama : user.peran === 'SPV' ? r.plant === user.plant && dalamBagian(user, r) : user.peran === 'SPV QA' ? r.asal === 'Produksi' : true));
   const changed = () => { qc.invalidateQueries({ predicate: q => q.queryKey[0] !== 'sync' }); if (ONLINE_MODE) status.refetch(); };
   const pending = status.data?.length ?? 0;
   const ditolak = status.data?.find(Boolean);
@@ -66,7 +67,7 @@ export default function App() {
       <header>
         <div className="ttl">
           <h1>{TABS[aktif][1]}</h1>
-          <small id="ctx">{user.peran === 'PIC' || user.peran === 'SPV' ? `${user.peran}, ${user.plant}` : `${user.peran}, semua plant${user.peran === 'SPV QA' ? ', asal Produksi' : ''}`}</small>
+          <small id="ctx">{user.peran === 'PIC' || user.peran === 'SPV' ? `${user.peran}, ${user.plant}${user.bagian?.length ? ', ' + user.bagian.join(' dan ') : ''}` : `${user.peran}, semua plant${user.peran === 'SPV QA' ? ', asal Produksi' : ''}`}</small>
         </div>
         <div className="who">
           {session ? (
@@ -77,7 +78,7 @@ export default function App() {
           ) : (
             <select id="akun" aria-label="Masuk sebagai" value={user.nama} onChange={async e => { await putKv('user', e.target.value); setTab(null); qc.invalidateQueries({ queryKey: ['user'] }); }}>
               {[...new Set(list.map(u => u.plant))].map(p => (
-                <optgroup key={p} label={p}>{list.filter(u => u.plant === p).map(u => <option key={u.nama} value={u.nama}>{u.nama} ({u.peran})</option>)}</optgroup>
+                <optgroup key={p} label={p}>{list.filter(u => u.plant === p).map(u => <option key={u.nama} value={u.nama}>{u.nama} ({u.peran}{u.bagian?.length ? ', ' + u.bagian.join(' + ') : ''})</option>)}</optgroup>
               ))}
             </select>
           )}
@@ -106,7 +107,7 @@ export default function App() {
               {i === 2 && <Setting master={master} user={user} onSaved={changed}
                 setPassword={session ? (nama, password) => api('/password', { method: 'POST', body: JSON.stringify({ nama, password }) }) : undefined}
                 akunAda={session ? async () => (await (await api('/akun')).json()).nama : undefined} />}
-              {i === 3 && <Dashboard records={records} plant={user.peran === 'SPV' ? user.plant : ''} aktif={aktif === 3} />}
+              {i === 3 && <Dashboard records={user.peran === 'SPV' ? records.filter(r => dalamBagian(user, r)) : records} plant={user.peran === 'SPV' ? user.plant : ''} aktif={aktif === 3} />}
             </Suspense>
           </div>
         ))}

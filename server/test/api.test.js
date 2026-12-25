@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createApp, pgConfig } from '../src/app.js';
+import { createApp, kelompok, kelompokSql, pgConfig } from '../src/app.js';
 
 test('API: hak akses, alur validasi, sinkron, foto', async t => {
   const app = await createApp({ databaseUrl: process.env.DATABASE_URL, redisUrl: process.env.REDIS_URL, adminPassword: 'rahasia-admin' });
@@ -180,6 +180,45 @@ test('pesan kesalahan menunjuk setelan yang salah', async () => {
   assert.match(petunjuk({ code: '28P01' }, env), /Kata sandi database/);
   assert.match(petunjuk({ code: 'ETIMEDOUT' }, env), /6543/);
   assert.doesNotMatch(petunjuk(new Error('bocor-rahasia'), env), /bocor/);
+});
+
+test('SPV per bagian hanya melihat dan mengubah bagiannya', async t => {
+  const pg = (await import('pg')).default;
+  const app = await createApp({ databaseUrl: process.env.DATABASE_URL, redisUrl: process.env.REDIS_URL, adminPassword: 'rahasia-admin' });
+  await app.pool.query('TRUNCATE photos, records, master, kv; DELETE FROM passwords WHERE nama<>\'Admin\'');
+  await app.redis.flushDb?.();
+  await new Promise(r => app.server.listen(0, r));
+  t.after(() => app.close());
+  const base = `http://localhost:${app.server.address().port}`;
+  const call = async (token, method, path, body) => {
+    const res = await fetch(base + path, { method, body: body && JSON.stringify(body), headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    return { status: res.status, body: await res.json() };
+  };
+  const login = async (nama, password) => (await call(null, 'POST', '/login', { nama, password })).body;
+  const admin = (await login('Admin', 'rahasia-admin')).token;
+  const users = 'SpvPipa|SPV|Plant Cibitung|Pipa Standart, Pipa Project\nSpvFit|SPV|Plant Cibitung|Fitting\nSpvSemua|SPV|Plant Cibitung';
+  await call(admin, 'PUT', '/master', { master: { plant: {}, defect: 'Produksi|Basah', users }, version: 0 });
+  const contoh = [['Pipa Standart', 'A'], ['HDPE', 'B'], ['Kelox', 'PIPE MULTILAYER 16mm'], ['Kelox', 'KELOX PROTEC UNION'], ['Fitting PPR', 'C'], ['PPSU', 'SOCKET PPSU']];
+  for (const [i, [jenis, item]] of contoh.entries())
+    await call(admin, 'POST', '/import', { uid: 'uid-bagian-' + i, tgl: '2026-12-25', asal: 'Produksi', plant: 'Plant Cibitung', pic: 'x', jenis, item, defect: 'Basah', kategori: 'K', qty: '1', status: 'Menunggu Admin' });
+  const masuk = {};
+  for (const n of ['SpvPipa', 'SpvFit', 'SpvSemua']) { await call(admin, 'POST', '/password', { nama: n, password: 'sandi-uji-123' }); masuk[n] = await login(n, 'sandi-uji-123'); }
+  assert.deepEqual(masuk.SpvFit.bagian, ['Fitting']);
+  const lihat = async n => (await call(masuk[n].token, 'GET', '/records')).body.rows.map(r => r.uid.slice(-1)).sort().join('');
+  assert.equal(await lihat('SpvPipa'), '012');
+  assert.equal(await lihat('SpvFit'), '345');
+  assert.equal(await lihat('SpvSemua'), '012345');
+  assert.equal((await call(masuk.SpvPipa.token, 'PUT', '/records/uid-bagian-3', { qty: '2' })).status, 403);
+  assert.equal((await call(masuk.SpvFit.token, 'PUT', '/records/uid-bagian-3', { qty: '2' })).status, 200);
+  assert.equal((await call(masuk.SpvFit.token, 'POST', '/records/uid-bagian-0/status', { status: 'Dihapus' })).status, 403);
+  // aturan di SQL sama dengan di JavaScript
+  const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  const katalog = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../../web/src/katalog.json', import.meta.url), 'utf8'));
+  const semua = katalog.item.map(r => [r[0], r[2]]);
+  const q = await db.query(`SELECT ${kelompokSql('j', 'i')} AS k FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS t(j, i, n) ORDER BY n`, [semua.map(x => x[0]), semua.map(x => x[1])]);
+  await db.end();
+  assert.deepEqual(q.rows.map(r => r.k), semua.map(x => kelompok(...x)));
 });
 
 test('view rekap_temuan sama dengan kolom sheet', async () => {

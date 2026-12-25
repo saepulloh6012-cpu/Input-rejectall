@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { db, type LocalRec } from '../db';
-import { defectUntuk, asalList, isBox, itemList, J, KELOMPOK, subKelompok, type Sub, kategoriList, lines, newUid, nilai, plantList, pecahScan, cariArtikel, qtyOk, tanpaLok, today, uom, type Form, type Master, type User } from '../domain';
+import { defectUntuk, asalList, isBox, itemList, J, KELOMPOK, subKelompok, BAGIAN, type Sub, kategoriList, lines, newUid, nilai, plantList, pecahScan, cariArtikel, qtyOk, tanpaLok, today, uom, type Form, type Master, type User } from '../domain';
 import { compress } from '../image';
 import { enqueue } from '../sync';
 import '../motion';
@@ -14,7 +14,8 @@ function derive(m: Master, user: User, f: Form): Form {
   const n = { ...f };
   if (user.peran === 'PIC') { n.plant = user.plant; n.pic = user.nama; }
   const cfg = m.plant[n.plant];
-  const jenis = cfg ? cfg.jenis || J : [];
+  // PIC dengan bagian tertentu hanya memakai jenis di bagiannya
+  const jenis = (cfg ? cfg.jenis || J : []).filter(j => !user.bagian?.length || user.bagian.some(b => BAGIAN.includes(b) && KELOMPOK[b].some(s => s.jenis === j)));
   const pics = user.peran === 'PIC' ? [user.nama] : lines(cfg?.pic);
   n.asal = keep(n.asal, asalList(m));
   n.jenis = keep(n.jenis, jenis) || only(jenis);
@@ -59,7 +60,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
 
   const ant = f.asal === 'Antar Site';
   const cfg = master.plant[f.plant];
-  const daftarGrup = Object.keys(KELOMPOK).filter(g => subKelompok(master, f.plant, g).length);
+  const daftarGrup = Object.keys(KELOMPOK).filter(g => (!user.bagian?.length || user.bagian.includes(g)) && subKelompok(master, f.plant, g).length);
   const punya = (g: string) => subKelompok(master, f.plant, g).some(s => s.jenis === f.jenis);
   const grup = f.jenis ? (punya(grupPilih) ? grupPilih : daftarGrup.find(punya) || '') : only(daftarGrup) || (daftarGrup.includes(grupPilih) ? grupPilih : '');
   const subs = subKelompok(master, f.plant, grup);

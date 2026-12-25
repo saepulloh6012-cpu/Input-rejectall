@@ -1,6 +1,6 @@
 // Sinkronisasi opsional. Aktif hanya bila build diberi VITE_API_URL; tanpa itu aplikasi 100% lokal.
 import { db, getKv, getMaster, putKv, type LocalRec, type Op } from './db';
-import { normalizeMaster, type Master, type Rec, type User } from './domain';
+import { normalizeMaster, users, type Master, type Rec, type User } from './domain';
 
 export const API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || '';
 export const ONLINE_MODE = !!API;
@@ -18,15 +18,21 @@ export async function api(path: string, init: RequestInit = {}) {
   return res;
 }
 
+/** Buang salinan server di HP ini lalu tarik ulang dari awal. */
+async function buangSalinan() {
+  const tx = (await db).transaction(['records', 'photos'], 'readwrite');
+  for (const r of await tx.objectStore('records').getAll()) if (r.remote) { tx.objectStore('records').delete(r.uid); tx.objectStore('photos').delete(r.uid); }
+  await tx.done;
+  await putKv('rev', 0);
+}
+
 export async function login(nama: string, password: string) {
   const s: Session = await (await api('/login', { method: 'POST', body: JSON.stringify({ nama, password }) })).json();
   const d = await db;
   if ((await getKv<string>('cacheOwner')) !== s.nama) {
     // HP dipakai bergantian: buang salinan server milik user lain (antrian dan data lama tetap)
-    const tx = d.transaction(['records', 'photos'], 'readwrite');
-    for (const r of await tx.objectStore('records').getAll()) if (r.remote) { tx.objectStore('records').delete(r.uid); tx.objectStore('photos').delete(r.uid); }
-    await tx.done;
-    await putKv('rev', 0);
+    await buangSalinan();
+    await d.delete('kv', 'scope');
     await putKv('cacheOwner', s.nama);
   }
   await putKv('session', s);
@@ -96,6 +102,15 @@ async function pull() {
   const d = await db;
   const pending = await d.getAll('outbox');
   await pullMaster();
+  // peran, plant, atau bagian diubah Admin: data yang boleh dilihat berubah, jadi ambil ulang
+  const s = await getKv<Session>('session');
+  const u = users(await getMaster()).find(x => x.nama === s?.nama);
+  if (u) {
+    const scope = [u.peran, u.plant, ...(u.bagian || [])].join('|');
+    const lama = await getKv<string>('scope');
+    if (lama !== undefined && lama !== scope) await buangSalinan();
+    await putKv('scope', scope);
+  }
   const busy = new Set(pending.map(o => ('uid' in o ? o.uid : '')));
   for (let more = true; more;) {
     const since = (await getKv<number>('rev')) || 0;

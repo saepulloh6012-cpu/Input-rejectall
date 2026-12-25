@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-25: Bagian per user (Pipa Standart, Pipa Project, Fitting): PIC input dan SPV melihat/mengelola sesuai bagiannya, diatur di Setting.
+
 - Data: saring Pipa/Fitting dan plant, unduh hasil saringan ke Excel.
 - Tipografi: font Inter dan ukuran standar SaaS (isi 14px, kontrol 42px).
 - Input: kategori defect otomatis untuk asal reject Produksi dan Antar Site.

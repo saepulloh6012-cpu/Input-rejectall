@@ -283,6 +283,22 @@ with sync_playwright() as p:
         c3, p3 = buka()
         masuk(p3, 'SPV Cibitung', 'sandi-baru-456')
 
+    if not ONLINE:
+        # bagian per user: diatur di Setting, form PIC dan data SPV mengikuti
+        c4, p4 = buka()
+        masuk(p4, 'Admin')
+        tab(p4, 'Setting')
+        p4.locator('.tabs button', has_text='User').click()
+        baris = p4.locator('#mf .tr').first
+        baris.get_by_role('button', name='Fitting', exact=True).click()
+        p4.click('#save')
+        expect(p4.locator('#sm')).to_contain_text('tersimpan')
+        masuk(p4, 'Nama PIC Cbt')
+        expect(p4.locator('#ctx')).to_contain_text('Fitting')
+        jawab(p4, 'asal', 'Produksi')
+        expect(p4.locator('#v-jenis .seg button')).to_have_count(1)  # hanya bagiannya
+        expect(p4.locator('#v-jenis .seg button.on')).to_contain_text('Fitting')
+
     assert not errs, errs
     b.close()
     print('LULUS', 'online' if ONLINE else 'lokal')

@@ -14,7 +14,7 @@ export type Form = Record<Exclude<Field, 'defect'>, string> & { defect: string[]
 export type Rec = Record<Field, string> & { uid: string; id: number; oleh: string; status: Status; alasan?: string; log?: string[]; hasFoto?: boolean };
 export type PlantCfg = { pic: string; warna: string; item: string; rak?: string; jenis?: string[] };
 export type Master = { plant: Record<string, PlantCfg>; defect: string; kategori?: string; users?: string; antar?: number; katalog?: number; qa?: number };
-export type User = { nama: string; peran: Role; plant: string };
+export type User = { nama: string; peran: Role; plant: string; bagian?: string[] };
 
 export const lines = (s?: string) => (s || '').split('\n').map(x => x.trim()).filter(Boolean);
 const cols = (s: string) => s.split('|').map(x => x.trim());
@@ -42,6 +42,13 @@ export const KELOMPOK: Record<string, Sub[]> = {
     satu('Fitting', 'Fitting lain', sheet(undefined)), // item buatan Admin di Setting
   ],
 };
+/** Pembagian tugas PIC dan SPV. Kosong pada user = semua bagian. */
+export const BAGIAN = ['Pipa Standart', 'Pipa Project', 'Fitting'];
+/** Kelompok sebuah temuan (sama dengan kelompokSql di server/src/app.js). */
+export const kelompokDari = (jenis: string, item: string) =>
+  jenis === 'Pipa Retail' ? 'Pipa Standart'
+    : Object.keys(KELOMPOK).find(g => KELOMPOK[g].some(s => s.jenis === jenis && (jenis !== 'Kelox' || s.cocok!([jenis, item])))) || jenis;
+export const dalamBagian = (u: User, r: { jenis: string; item: string }) => !u.bagian?.length || u.bagian.includes(kelompokDari(r.jenis, r.item));
 /** Jenis yang belum punya kelompok (Lite, Lok, Explas) berdiri sendiri. */
 for (const j of J) if (!Object.values(KELOMPOK).some(s => s.some(x => x.jenis === j))) KELOMPOK[j] = [satu(j)];
 
@@ -97,7 +104,10 @@ export const kategoriList = (m: Master, asal: string, jenis: string) =>
   asal === 'Antar Site' ? ['Antar Site']
     : asal === 'Produksi' ? [lines(m.kategori).map(l => cols(l)[0]).find(k => /produksi/i.test(k)) || 'Produksi'] // otomatis
     : [...new Set(lines(m.kategori).map(cols).filter(a => a[0] && (!a[1] || a[1] === 'Semua' || a[1] === jenis)).map(a => a[0]))];
-export const users = (m: Master): User[] => lines(m.users).map(l => { const [nama, peran, plant] = cols(l); return { nama, peran: peran as Role, plant }; }).filter(u => u.nama);
+export const users = (m: Master): User[] => lines(m.users).map(l => {
+  const [nama, peran, plant, bagian = ''] = cols(l);
+  return { nama, peran: peran as Role, plant, bagian: peran === 'PIC' || peran === 'SPV' ? bagian.split(',').map(x => x.trim()).filter(Boolean) : [] };
+}).filter(u => u.nama);
 
 export function nilai(m: Master, f: Pick<Form, 'plant' | 'jenis' | 'item' | 'qty' | 'artikel'>) {
   const x = itemList(m, f.plant, f.jenis, f.artikel).find(a => a[1] === f.item) || [];

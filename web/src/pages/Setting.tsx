@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { putKv } from '../db';
-import { J, KELOMPOK, lines, P, plantList, ROLES, users, type Master, type User } from '../domain';
+import { BAGIAN, J, KELOMPOK, lines, P, plantList, ROLES, users, type Master, type User } from '../domain';
 import { enqueue } from '../sync';
 
 const TAB = ['Jenis item', 'PIC', 'Coretan', 'Item', 'Defect', 'User', 'Rak'];
 /** w: lebar kolom di layar lebar. setengah: di HP berbagi baris dengan kolom sebelah. */
-type Col = { t: string; o?: readonly string[]; num?: boolean; w?: string; setengah?: boolean };
+type Col = { t: string; o?: readonly string[]; pilih?: readonly string[]; aktif?: (baris: string[]) => boolean; num?: boolean; w?: string; setengah?: boolean };
 const HAPUS = 'M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5';
 
 /** Tabel berbasis teks "a|b|c" per baris. Baris kosong tidak ikut tersimpan. */
@@ -22,7 +22,7 @@ function Tabel({ judul, info, cols, value, onChange }: { judul: string; info: st
   const kata = cari.trim().toLowerCase();
   const tampil = rows.map((r, n) => ({ r, n })).filter(x => !kata || x.r.v.join(' ').toLowerCase().includes(kata));
   return (
-    <div className={'card grup' + (satu ? ' satu' : '')} style={{ '--kolom': cols.map(c => c.w || 'minmax(0,1fr)').join(' ') } as CSSProperties}>
+    <div className={'card grup' + (satu ? ' satu' : '')} style={{ '--kolom': cols.filter(c => !c.pilih).map(c => c.w || 'minmax(0,1fr)').join(' ') } as CSSProperties}>
       <div className="ch"><b>{judul}<em>{rows.length}</em></b><small>{info}</small></div>
       {rows.length > 8 && <input type="search" className="cari" aria-label={`Cari di ${judul}`} placeholder="Cari…" value={cari} onChange={e => setCari(e.target.value)} />}
       {!tampil.length && <p className="kosong">{rows.length ? 'Tidak ada yang cocok.' : 'Belum ada isi.'}</p>}
@@ -31,6 +31,21 @@ function Tabel({ judul, info, cols, value, onChange }: { judul: string; info: st
           {!satu && <span className="no">Baris {n + 1}</span>}
           {cols.map((c, i) => {
             const set = (x: string) => commit(rows.map(y => (y.id === r.id ? { ...y, v: y.v.map((z, j) => (j === i ? x : z)) } : y)));
+            if (c.pilih) { // beberapa pilihan, disimpan dipisah koma; kosong = semua
+              const dipilih = r.v[i].split(',').map(x => x.trim()).filter(Boolean);
+              return (
+                <div key={c.t} className="kolom" role="group" aria-label={c.t}><span>{c.t}</span>
+                  {c.aktif && !c.aktif(r.v) ? <div className="pilihan"><em>Semua bagian</em></div> : (
+                    <div className="pilihan">
+                      {c.pilih.map(o => {
+                        const on = dipilih.includes(o);
+                        return <button type="button" key={o} aria-pressed={on} className={on ? 'on' : ''} onClick={() => set((on ? dipilih.filter(x => x !== o) : [...dipilih, o]).join(', '))}>{o}</button>;
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            }
             return (
               <label key={c.t} className={c.setengah ? 'setengah' : undefined}><span>{c.t}</span>
                 {c.o ? <select value={r.v[i]} onChange={e => set(e.target.value)}>{c.o.map(o => <option key={o}>{o}</option>)}</select>
@@ -134,7 +149,7 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
           <Tabel key={`kategori-${versi}`} judul="Category defect" info="Pilih jenis item untuk tiap category. Semua = muncul di semua jenis." cols={[{ t: 'Category' }, { t: 'Berlaku untuk', o: ['Semua', ...J] }]} value={m.kategori || ''} onChange={v => touch({ ...m, kategori: v })} />
         </>}
         {tab === 5 && <>
-          <Tabel key={`users-${versi}`} judul="Manajemen user" info="Nama, peran, dan plant tiap pengguna." cols={[{ t: 'Nama', w: 'minmax(0,1.4fr)' }, { t: 'Peran', o: ROLES }, { t: 'Plant', o: plantList(m) }]} value={m.users || ''} onChange={v => touch({ ...m, users: v })} />
+          <Tabel key={`users-${versi}`} judul="Manajemen user" info="Nama, peran, plant, dan bagian tiap pengguna. Bagian berlaku untuk PIC dan SPV; tidak dipilih = semua." cols={[{ t: 'Nama', w: 'minmax(0,1.2fr)' }, { t: 'Peran', o: ROLES, w: '140px' }, { t: 'Plant', o: plantList(m) }, { t: 'Bagian', pilih: BAGIAN, aktif: v => v[1] === 'PIC' || v[1] === 'SPV' }]} value={m.users || ''} onChange={v => touch({ ...m, users: v })} />
           {setPassword && (
             <div className="card sandi">
               <div className="ch"><b>Kata sandi user</b><small>Simpan perubahan user dulu, lalu atur sandinya (min. 8 karakter).</small></div>

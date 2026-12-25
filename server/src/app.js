@@ -48,6 +48,17 @@ export function pgConfig(databaseUrl, ca = process.env.DATABASE_CA) {
   return { connectionString: url.href, ssl: ca ? { ca } : { rejectUnauthorized: false } };
 }
 
+/* Kelompok temuan untuk membatasi SPV (sama dengan kelompokDari di web/src/domain.ts). */
+const PROJECT = ['Pipa Project', 'HDPE', 'Pipa PPR', 'SAFE', 'JACKING', 'Kelox'];
+export function kelompok(jenis, item) {
+  if (jenis === 'Pipa Standart' || jenis === 'Pipa Retail') return 'Pipa Standart';
+  if (jenis === 'Fitting' || jenis === 'Fitting PPR' || jenis === 'PPSU' || (jenis === 'Kelox' && !/PIP[AE]/i.test(item))) return 'Fitting';
+  return PROJECT.includes(jenis) ? 'Pipa Project' : jenis;
+}
+export const kelompokSql = (j, i) => `CASE WHEN ${j} IN ('Pipa Standart','Pipa Retail') THEN 'Pipa Standart'
+  WHEN ${j} IN ('Fitting','Fitting PPR','PPSU') OR (${j} = 'Kelox' AND ${i} !~* 'PIP[AE]') THEN 'Fitting'
+  WHEN ${j} IN (${PROJECT.map(x => `'${x}'`).join(',')}) THEN 'Pipa Project' ELSE ${j} END`;
+
 /** Foto di Google Drive lewat web app Apps Script (apps-script/Code.gs). */
 export function driveClient(url, kunci) {
   if (!url && !kunci) return null;
@@ -96,7 +107,8 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
   async function findUser(nama) {
     if (nama === adminUser) return { nama, peran: 'Admin', plant: 'Plant Cibitung' };
     const line = String((await master()).data?.users || '').split('\n').map(l => l.split('|').map(x => x.trim())).find(u => u[0] === nama);
-    return line && ['PIC', 'SPV', 'SPV QA', 'Admin', 'Manager'].includes(line[1]) ? { nama, peran: line[1], plant: line[2] } : null;
+    return line && ['PIC', 'SPV', 'SPV QA', 'Admin', 'Manager'].includes(line[1])
+      ? { nama, peran: line[1], plant: line[2], bagian: ['PIC', 'SPV'].includes(line[1]) ? (line[3] || '').split(',').map(x => x.trim()).filter(Boolean) : [] } : null;
   }
   async function auth(req) {
     const token = (req.headers.authorization || '').replace(/^Bearer /, '');
@@ -116,7 +128,9 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
   }
   const scope = u => (u.peran === 'PIC' ? ['oleh', u.nama] : u.peran === 'SPV' ? ['plant', u.plant] : u.peran === 'SPV QA' ? ['asal', 'Produksi'] : null);
   // asal ada di dalam data (JSON), oleh dan plant adalah kolom tabel
-  const visible = (u, r) => !scope(u) || (scope(u)[0] === 'asal' ? r.data.asal : r[scope(u)[0]]) === scope(u)[1];
+  const bagianSpv = u => (u.peran === 'SPV' && u.bagian?.length ? u.bagian : null);
+  const visible = (u, r) => (!scope(u) || (scope(u)[0] === 'asal' ? r.data.asal : r[scope(u)[0]]) === scope(u)[1])
+    && (!bagianSpv(u) || bagianSpv(u).includes(kelompok(r.data.jenis, r.data.item)));
 
   /** Semua penulisan lewat sini: baris counter terkunci sampai commit, jadi urutan rev tidak bisa terlewat. */
   async function write(fn) {
@@ -216,13 +230,14 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       const rev = +(await pool.query('SELECT rev FROM counter WHERE id=1')).rows[0].rev;
       if (since >= rev) return { rows: [], rev, more: false };
       const s = scope(u);
-      const key = `records:${s ? s.join('=') : 'all'}:${since}:${rev}`; // rev di kunci: cache tidak pernah basi
+      const b = bagianSpv(u);
+      const key = `records:${s ? s.join('=') : 'all'}:${b ? b.join(',') : ''}:${since}:${rev}`; // rev di kunci: cache tidak pernah basi
       const cached = await redis.get(key);
       if (cached) return JSON.parse(cached);
       const q = await pool.query(
         `SELECT r.uid, r.oleh, r.status, r.rev, r.data, (p.uid IS NOT NULL) AS foto FROM records r LEFT JOIN photos p USING (uid)
-         WHERE r.rev > $1 AND r.rev <= $2 ${s ? `AND ${s[0] === 'asal' ? "r.data->>'asal'" : 'r.' + s[0]} = $3` : ''} ORDER BY r.rev LIMIT ${PAGE}`,
-        s ? [since, rev, s[1]] : [since, rev]);
+         WHERE r.rev > $1 AND r.rev <= $2 ${s ? `AND ${s[0] === 'asal' ? "r.data->>'asal'" : 'r.' + s[0]} = $3` : ''} ${b ? `AND (${kelompokSql("r.data->>'jenis'", "r.data->>'item'")}) = ANY($4)` : ''} ORDER BY r.rev LIMIT ${PAGE}`,
+        [since, rev, ...(s ? [s[1]] : []), ...(b ? [b] : [])]);
       const more = q.rows.length === PAGE;
       const out = { rows: q.rows.map(r => ({ ...r.data, uid: r.uid, oleh: r.oleh, status: r.status, hasFoto: r.foto })), rev: more ? +q.rows.at(-1).rev : rev, more };
       await redis.set(key, JSON.stringify(out), { EX: 60 });
