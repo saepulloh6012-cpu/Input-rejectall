@@ -3,7 +3,7 @@ import katalog from './katalog.json';
 export const P = ['Plant Cibitung', 'Plant Lemah Abang', 'Plant Ngoro']; // bawaan; Admin bisa menambah di Setting
 export const plantList = (m: { plant: object }) => Object.keys(m.plant);
 export const J = ['Pipa Retail', 'Pipa Standart', 'Pipa Project', 'Fitting', 'Fitting PPR', 'HDPE', 'Pipa PPR', 'SAFE', 'Kelox', 'PPSU', 'JACKING', 'Lite', 'Lok', 'Explas'];
-export const ROLES = ['PIC', 'SPV', 'Admin', 'Manager'] as const;
+export const ROLES = ['PIC', 'SPV', 'SPV QA', 'Admin', 'Manager'] as const;
 export const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak'] as const;
 export const K = ['tgl', 'asal', 'plant', 'pic', 'jenis', 'scan', 'boxid', 'artikel', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna', 'asalplant', 'nosj', 'tglkirim', 'tglsampai'] as const;
 
@@ -13,7 +13,7 @@ export type Field = (typeof K)[number];
 export type Form = Record<Exclude<Field, 'defect'>, string> & { defect: string[] };
 export type Rec = Record<Field, string> & { uid: string; id: number; oleh: string; status: Status; alasan?: string; log?: string[]; hasFoto?: boolean };
 export type PlantCfg = { pic: string; warna: string; item: string; rak?: string; jenis?: string[] };
-export type Master = { plant: Record<string, PlantCfg>; defect: string; kategori?: string; users?: string; antar?: number; katalog?: number };
+export type Master = { plant: Record<string, PlantCfg>; defect: string; kategori?: string; users?: string; antar?: number; katalog?: number; qa?: number };
 export type User = { nama: string; peran: Role; plant: string };
 
 export const lines = (s?: string) => (s || '').split('\n').map(x => x.trim()).filter(Boolean);
@@ -123,5 +123,9 @@ export function normalizeMaster(input: Master): Master {
   }
   m.kategori ??= 'Handling Muat\nHandling Antar Site\nHandling Produksi\nHandling Susun\nHandling Storage\nReturn Agen';
   m.users ??= [`Nama PIC Cbt|PIC|${P[0]}`, `Nama PIC LA|PIC|${P[1]}`, `SPV Cibitung|SPV|${P[0]}`, `SPV Lemah Abang|SPV|${P[1]}`, `Admin|Admin|${P[0]}`, `Manager|Manager|${P[0]}`].join('\n');
+  if (!m.qa) { // sekali saja: akun SPV QA untuk master lama
+    m.qa = 1;
+    if (!users(m).some(u => u.peran === 'SPV QA')) m.users += `\nSPV QA|SPV QA|${P[0]}`;
+  }
   return m;
 }

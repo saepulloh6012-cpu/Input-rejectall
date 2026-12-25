@@ -304,3 +304,20 @@ nav button{font-size:14px;min-height:56px}
 .lembar .tbl table{font-size:14px}.lembar .tbl .cari input{font-size:14px;height:34px}.alat button{min-height:40px;font-size:15px}
 @media(min-width:900px){nav button{font-size:16px}}
 #ctx{font-size:14px}.chips{padding-left:0;padding-right:0}
+/* ===== SPV QA ===== */
+#qa .saring input{min-height:48px;grid-column:1/-1}
+.qatabel{width:100%;margin-top:12px;border-collapse:collapse;font-size:15px}
+.qatabel td small{display:block;color:var(--mut);font-size:14px}
+.qafoto img{width:72px;height:72px;object-fit:cover;border-radius:8px;display:block}
+@media(max-width:899px){
+  .qatabel,.qatabel tbody,.qatabel tr,.qatabel td{display:block}.qatabel thead{display:none}
+  .qatabel tr{background:#fff;border:1px solid var(--hair);border-radius:16px;padding:6px 14px;margin-bottom:12px;box-shadow:var(--lift)}
+  .qatabel td{display:grid;grid-template-columns:120px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--hair);overflow-wrap:anywhere}
+  .qatabel td:last-child{border:0}.qatabel td::before{content:attr(data-l);color:var(--mut);font-size:14px}
+  .qatabel td:nth-child(-n+4){font-weight:700;font-size:16px}.qafoto img{width:100%;height:180px}
+}
+@media(min-width:900px){
+  .qatabel{background:#fff}.qatabel th,.qatabel td{border:1px solid #dbe1df;padding:8px 10px;text-align:left;vertical-align:middle}
+  .qatabel th{position:sticky;top:64px;background:#e9eeec}.qatabel td:nth-child(-n+4){font-weight:600}
+  main:has(#qa){max-width:none}#qa .saring input{width:360px}
+}

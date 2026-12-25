@@ -62,7 +62,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
   async function findUser(nama) {
     if (nama === adminUser) return { nama, peran: 'Admin', plant: 'Plant Cibitung' };
     const line = String((await master()).data?.users || '').split('\n').map(l => l.split('|').map(x => x.trim())).find(u => u[0] === nama);
-    return line && ['PIC', 'SPV', 'Admin', 'Manager'].includes(line[1]) ? { nama, peran: line[1], plant: line[2] } : null;
+    return line && ['PIC', 'SPV', 'SPV QA', 'Admin', 'Manager'].includes(line[1]) ? { nama, peran: line[1], plant: line[2] } : null;
   }
   async function auth(req) {
     const token = (req.headers.authorization || '').replace(/^Bearer /, '');
@@ -71,8 +71,9 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     need(user, 401, 'Silakan masuk lagi');
     return { ...user, token };
   }
-  const scope = u => (u.peran === 'PIC' ? ['oleh', u.nama] : u.peran === 'SPV' ? ['plant', u.plant] : null);
-  const visible = (u, r) => !scope(u) || r[scope(u)[0]] === scope(u)[1];
+  const scope = u => (u.peran === 'PIC' ? ['oleh', u.nama] : u.peran === 'SPV' ? ['plant', u.plant] : u.peran === 'SPV QA' ? ['asal', 'Produksi'] : null);
+  // asal ada di dalam data (JSON), oleh dan plant adalah kolom tabel
+  const visible = (u, r) => !scope(u) || (scope(u)[0] === 'asal' ? r.data.asal : r[scope(u)[0]]) === scope(u)[1];
 
   /** Semua penulisan lewat sini: baris counter terkunci sampai commit, jadi urutan rev tidak bisa terlewat. */
   async function write(fn) {
@@ -149,7 +150,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       if (cached) return JSON.parse(cached);
       const q = await pool.query(
         `SELECT r.uid, r.oleh, r.status, r.rev, r.data, (p.uid IS NOT NULL) AS foto FROM records r LEFT JOIN photos p USING (uid)
-         WHERE r.rev > $1 AND r.rev <= $2 ${s ? `AND r.${s[0]} = $3` : ''} ORDER BY r.rev LIMIT ${PAGE}`,
+         WHERE r.rev > $1 AND r.rev <= $2 ${s ? `AND ${s[0] === 'asal' ? "r.data->>'asal'" : 'r.' + s[0]} = $3` : ''} ORDER BY r.rev LIMIT ${PAGE}`,
         s ? [since, rev, s[1]] : [since, rev]);
       const more = q.rows.length === PAGE;
       const out = { rows: q.rows.map(r => ({ ...r.data, uid: r.uid, oleh: r.oleh, status: r.status, hasFoto: r.foto })), rev: more ? +q.rows.at(-1).rev : rev, more };
@@ -203,7 +204,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     }],
     ['GET', /^\/records\/([^/]+)\/photo$/, async (req, [, uid]) => {
       const u = await auth(req);
-      const r = (await pool.query('SELECT r.plant, r.oleh, p.mime, p.bytes FROM records r JOIN photos p USING (uid) WHERE uid=$1', [uid])).rows[0];
+      const r = (await pool.query('SELECT r.plant, r.oleh, r.data, p.mime, p.bytes FROM records r JOIN photos p USING (uid) WHERE uid=$1', [uid])).rows[0];
       need(r && visible(u, r), 404, 'Foto tidak ada');
       return r;
     }],

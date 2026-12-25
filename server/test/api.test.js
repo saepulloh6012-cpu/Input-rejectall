@@ -57,6 +57,18 @@ test('API: hak akses, alur validasi, sinkron, foto', async t => {
   assert.equal((await call(admin, 'POST', st, { status: 'Tervalidasi' })).status, 200);
   assert.equal((await call(budi, 'GET', `/records?since=${got.rev}`)).body.rows[0].status, 'Tervalidasi');
 
+  // SPV QA hanya melihat asal Produksi dan tidak bisa memvalidasi
+  const m2 = (await call(admin, 'GET', '/master')).body;
+  const putRes = await call(admin, 'PUT', '/master', { version: m2.version, master: { ...m2.master, users: m2.master.users + '\nQa|SPV QA|Plant Cibitung' } });
+  assert.equal(putRes.status, 200);
+  assert.equal((await call(admin, 'POST', '/password', { nama: 'Qa', password: 'sandi-Qa-123' })).status, 200);
+  const qa = await login('Qa', 'sandi-Qa-123');
+  const semua = (await call(admin, 'GET', '/records')).body.rows;
+  const lihat = (await call(qa, 'GET', '/records')).body.rows;
+  assert.equal(lihat.length, semua.filter(r => r.asal === 'Produksi').length);
+  assert.ok(lihat.every(r => r.asal === 'Produksi'));
+  if (semua.length) assert.equal((await call(qa, 'POST', `/records/${semua[0].uid}/status`, { status: 'Tervalidasi' })).status, 403);
+
   // ganti sandi mencabut sesi lama user itu saja
   const budi2 = await login('Budi', 'sandi-Budi-1');
   assert.equal((await call(admin, 'POST', '/password', { nama: 'Budi', password: 'sandi-Budi-1' })).status, 200);
@@ -67,7 +79,7 @@ test('API: hak akses, alur validasi, sinkron, foto', async t => {
   assert.equal((await call(admin, 'GET', '/records')).status, 200);
 
   // user yang dihapus kehilangan akses; percobaan sandi dibatasi
-  await call(admin, 'PUT', '/master', { master: { ...m, users: users.replace('Sari|PIC|Plant Lemah Abang\n', '') }, version: 1 });
+  await call(admin, 'PUT', '/master', { master: { ...m, users: users.replace('Sari|PIC|Plant Lemah Abang\n', '') }, version: (await call(admin, 'GET', '/master')).body.version });
   assert.equal((await call(sari, 'GET', '/records')).status, 401);
   for (let i = 0; i < 10; i++) await login('Budi', 'salah');
   assert.equal((await call(null, 'POST', '/login', { nama: 'Budi', password: 'sandi-Budi-1' })).status, 429);

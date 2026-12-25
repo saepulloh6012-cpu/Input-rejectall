@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-25: Peran SPV QA: memantau reject asal Produksi (lokasi, defect, no. tumpak, coretan), hanya baca.
+
 - 2026-12-24: Data dan Dashboard lebih mudah dibaca: huruf lebih besar, kontras lebih tegas, tombol lebih besar.
 
 - 2026-12-24: Semua plant didukung: Plant Ngoro ditambahkan, Admin bisa menambah plant, daftar akun dikelompokkan per plant.

@@ -204,7 +204,7 @@ function Tabel({ rows, semua, awal, urut, onUrut, kolom, onKolom }: PropTabel) {
 }
 
 /** Foto baru dimuat saat kartunya mendekati layar (hemat memori dan kuota). */
-function usePhoto(r: LocalRec) {
+export function usePhoto(r: LocalRec) {
   const ref = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState('');
   useEffect(() => {

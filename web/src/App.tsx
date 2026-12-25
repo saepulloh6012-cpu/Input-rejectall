@@ -6,10 +6,11 @@ import { api, importLocal, login, logout, ONLINE_MODE, sync, type Session } from
 import Input from './pages/Input';
 
 const Data = lazy(() => import('./pages/Data'));
+const QA = lazy(() => import('./pages/QA'));
 const Setting = lazy(() => import('./pages/Setting'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 
-const BOLEH: Record<Role, number[]> = { PIC: [0, 1], SPV: [1, 3], Admin: [1, 2, 3], Manager: [3, 1] };
+const BOLEH: Record<Role, number[]> = { PIC: [0, 1], SPV: [1, 3], 'SPV QA': [1], Admin: [1, 2, 3], Manager: [3, 1] };
 const TABS = [
   ['Input', 'Input temuan', 'M12 5v14M5 12h14'],
   ['Data', 'Data temuan', 'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5'],
@@ -44,7 +45,7 @@ export default function App() {
   const boleh = BOLEH[user.peran] || [1];
   const aktif = tab !== null && boleh.includes(tab) ? tab : boleh[0];
   const go = (i: number) => { setTab(i); scrollTo(0, 0); };
-  const terlihat = records.filter(r => (user.peran === 'PIC' ? r.oleh === user.nama : user.peran === 'SPV' ? r.plant === user.plant : true));
+  const terlihat = records.filter(r => (user.peran === 'PIC' ? r.oleh === user.nama : user.peran === 'SPV' ? r.plant === user.plant : user.peran === 'SPV QA' ? r.asal === 'Produksi' : true));
   const changed = () => { qc.invalidateQueries({ predicate: q => q.queryKey[0] !== 'sync' }); if (ONLINE_MODE) status.refetch(); };
   const pending = status.data?.length ?? 0;
   const ditolak = status.data?.find(Boolean);
@@ -54,7 +55,7 @@ export default function App() {
       <header>
         <div className="ttl">
           <h1>{TABS[aktif][1]}</h1>
-          <small id="ctx">{user.peran === 'PIC' || user.peran === 'SPV' ? `${user.peran}, ${user.plant}` : `${user.peran}, semua plant`}</small>
+          <small id="ctx">{user.peran === 'PIC' || user.peran === 'SPV' ? `${user.peran}, ${user.plant}` : `${user.peran}, semua plant${user.peran === 'SPV QA' ? ', asal Produksi' : ''}`}</small>
         </div>
         <div className="who">
           {session ? (
@@ -83,7 +84,8 @@ export default function App() {
         {/* Input tetap terpasang supaya isian tidak hilang saat pindah tab */}
         {boleh.includes(0) && <Input key={user.nama} hidden={aktif !== 0} master={master} user={user} onSaved={msg => { setToast(msg); changed(); }} />}
         <Suspense fallback={<p className="empty">Memuat…</p>}>
-          {aktif === 1 && <Data key={user.nama} records={terlihat} user={user} onChanged={changed} onInput={() => go(0)} />}
+          {aktif === 1 && user.peran === 'SPV QA' && <QA records={terlihat} />}
+          {aktif === 1 && user.peran !== 'SPV QA' && <Data key={user.nama} records={terlihat} user={user} onChanged={changed} onInput={() => go(0)} />}
           {aktif === 2 && <Setting master={master} user={user} onSaved={changed}
             setPassword={session ? (nama, password) => api('/password', { method: 'POST', body: JSON.stringify({ nama, password }) }) : undefined} />}
           {aktif === 3 && <Dashboard key={user.nama} records={records} plant={user.peran === 'SPV' ? user.plant : ''} />}
