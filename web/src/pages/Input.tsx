@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { db, type LocalRec } from '../db';
-import { defectUntuk, asalList, isBox, items, J, kategoriList, lines, newUid, nilai, P, PA, qtyOk, tanpaLok, today, uom, type Form, type Master, type User } from '../domain';
+import { defectUntuk, asalList, isBox, items, J, kategoriList, lines, newUid, nilai, plantList, qtyOk, tanpaLok, today, uom, type Form, type Master, type User } from '../domain';
 import { compress } from '../image';
 import { enqueue } from '../sync';
 import { dariTombol } from '../motion';
@@ -28,7 +28,7 @@ function derive(m: Master, user: User, f: Form): Form {
   n.rak = keep(n.rak, lines(cfg?.rak));
   if (tanpaLok(n)) n.rak = n.tumpak = n.warna = '';
   if (n.asal !== 'Antar Site') n.asalplant = n.nosj = n.tglkirim = n.tglsampai = '';
-  else n.asalplant = keep(n.asalplant, PA.filter(x => x !== n.plant));
+  else n.asalplant = keep(n.asalplant, plantList(m).filter(x => x !== n.plant));
   if (!isBox(n.jenis)) n.scan = n.boxid = n.artikel = '';
   return { ...n, ...nilai(m, n) };
 }
@@ -60,8 +60,8 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   const subAktif = subs.includes(subPilih) ? subPilih : subs.length === 1 ? subs[0] : '';
   const semuaDefect = f.asal ? defectUntuk(master, f.asal, f.jenis, f.item) : [];
   const opsi: Record<string, { label: string; list: string[] }> = {
-    asalplant: { label: 'Asal plant', list: PA.filter(x => x !== f.plant) },
-    plant: { label: ant ? 'Plant penerima' : 'Asal plant', list: P },
+    asalplant: { label: 'Asal plant', list: plantList(master).filter(x => x !== f.plant) },
+    plant: { label: ant ? 'Plant penerima' : 'Asal plant', list: plantList(master) },
     jenis: { label: 'Jenis item', list: cfg ? (cfg.jenis || J).filter(j => items(master, f.plant, j).length) : [] },
     sub: { label: 'Sub kategori', list: subs },
     item: { label: 'Nama item', list: barang.filter(x => !subAktif || x[5] === subAktif).map(x => x[1]) },

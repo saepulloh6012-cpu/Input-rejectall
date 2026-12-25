@@ -61,7 +61,9 @@ export default function App() {
             <button id="akun" onClick={async () => { await logout(); setTab(null); qc.invalidateQueries(); }}>Keluar ({user.nama})</button>
           ) : (
             <select id="akun" aria-label="Masuk sebagai" value={user.nama} onChange={async e => { await putKv('user', e.target.value); setTab(null); qc.invalidateQueries({ queryKey: ['user'] }); }}>
-              {list.map(u => <option key={u.nama} value={u.nama}>{u.nama} ({u.peran})</option>)}
+              {[...new Set(list.map(u => u.plant))].map(p => (
+                <optgroup key={p} label={p}>{list.filter(u => u.plant === p).map(u => <option key={u.nama} value={u.nama}>{u.nama} ({u.peran})</option>)}</optgroup>
+              ))}
             </select>
           )}
         </div>

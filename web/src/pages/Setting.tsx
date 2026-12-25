@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { putKv } from '../db';
-import { J, lines, P, ROLES, users, type Master, type User } from '../domain';
+import { J, lines, P, plantList, ROLES, users, type Master, type User } from '../domain';
 import { enqueue } from '../sync';
 
 const TAB = ['Jenis item', 'PIC', 'Coretan', 'Item', 'Defect', 'User', 'Rak'];
@@ -42,6 +42,7 @@ export default function Setting({ master, user, onSaved, setPassword }: Props) {
   const [m, setM] = useState(master);
   const [dirty, setDirty] = useState(false);
   const [plant, setPlant] = useState(P[0]);
+  const [baru, setBaru] = useState('');
   const [tab, setTab] = useState(0);
   const [massal, setMassal] = useState('');
   const [rakKe, setRakKe] = useState(0);
@@ -66,7 +67,17 @@ export default function Setting({ master, user, onSaved, setPassword }: Props) {
     <section id="p2">
       <div id="mf">
         <div className="ch"><h2>Konfigurasi plant</h2><small>Atur master data untuk tiap plant.</small></div>
-        <select className="pl" aria-label="Plant" value={plant} onChange={e => setPlant(e.target.value)}>{P.map(n => <option key={n}>{n}</option>)}</select>
+        <select className="pl" aria-label="Plant" value={plant} onChange={e => setPlant(e.target.value)}>{plantList(m).map(n => <option key={n}>{n}</option>)}</select>
+        <div className="tambahplant">
+          <input aria-label="Nama plant baru" placeholder="Nama plant baru" value={baru} onChange={e => setBaru(e.target.value)} />
+          <button type="button" disabled={!baru.trim() || plantList(m).some(p => p.toLowerCase() === baru.replace(/\|/g, '').trim().toLowerCase())} onClick={() => {
+            const nama = baru.replace(/\|/g, '').trim();
+            if (!nama) return;
+            touch({ ...m, plant: { ...m.plant, [nama]: { pic: '', warna: '', item: '', rak: '', jenis: [...J] } } });
+            setPlant(nama);
+            setBaru('');
+          }}>Tambah plant</button>
+        </div>
         <div className="stat">
           {[['Jenis', d.jenis!.length], ['PIC', lines(d.pic).length], ['Coretan', lines(d.warna).length], ['Item', lines(d.item).length]].map(([t, n]) => <div key={t}><b>{n}</b><small>{t}</small></div>)}
         </div>
@@ -85,7 +96,7 @@ export default function Setting({ master, user, onSaved, setPassword }: Props) {
           <Tabel key="kategori" judul="Category defect" info="Pilih jenis item untuk tiap category. Semua = muncul di semua jenis." cols={[{ t: 'Category' }, { t: 'Berlaku untuk', o: ['Semua', ...J] }]} value={m.kategori || ''} onChange={v => touch({ ...m, kategori: v })} />
         </>}
         {tab === 5 && <>
-          <Tabel key="users" judul="Manajemen user" info="Nama, peran, dan plant tiap pengguna." cols={[{ t: 'Nama' }, { t: 'Peran', o: ROLES }, { t: 'Plant', o: P }]} value={m.users || ''} onChange={v => touch({ ...m, users: v })} />
+          <Tabel key="users" judul="Manajemen user" info="Nama, peran, dan plant tiap pengguna." cols={[{ t: 'Nama' }, { t: 'Peran', o: ROLES }, { t: 'Plant', o: plantList(m) }]} value={m.users || ''} onChange={v => touch({ ...m, users: v })} />
           {setPassword && (
             <div className="card">
               <div className="ch"><b>Kata sandi user</b><small>Simpan perubahan user dulu, lalu atur sandinya (min. 8 karakter).</small></div>

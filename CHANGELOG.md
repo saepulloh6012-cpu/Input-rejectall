@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-24: Semua plant didukung: Plant Ngoro ditambahkan, Admin bisa menambah plant, daftar akun dikelompokkan per plant.
+
 - 2026-12-24: Item, sub kategori, berat, jenis defect, dan kategori diambil dari sheet Master (tanpa harga).
 
 - 2026-12-24: Data contoh mengisi semua kolom sheet; bisa 150, 1.000, atau 5.000 baris.

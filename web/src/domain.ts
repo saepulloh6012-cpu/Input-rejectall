@@ -1,7 +1,7 @@
 import katalog from './katalog.json';
 // Aturan bisnis, disalin dari form-reject_versi_4.html. Format data sengaja sama.
-export const P = ['Plant Cibitung', 'Plant Lemah Abang'];
-export const PA = [...P, 'Plant Ngoro'];
+export const P = ['Plant Cibitung', 'Plant Lemah Abang', 'Plant Ngoro']; // bawaan; Admin bisa menambah di Setting
+export const plantList = (m: { plant: object }) => Object.keys(m.plant);
 export const J = ['Pipa Retail', 'Pipa Standart', 'Pipa Project', 'Fitting', 'Fitting PPR', 'HDPE', 'Pipa PPR', 'SAFE', 'Kelox', 'PPSU', 'JACKING', 'Lite', 'Lok', 'Explas'];
 export const ROLES = ['PIC', 'SPV', 'Admin', 'Manager'] as const;
 export const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak'] as const;
@@ -109,9 +109,11 @@ export function normalizeMaster(input: Master): Master {
     m.kategori = katalog.kategori.join('\n');
     for (const d of Object.values(m.plant)) d.jenis = [...J];
   }
-  P.forEach((p, i) => {
-    const d = (m.plant[p] ??= { pic: '', warna: '', item: '' });
-    d.rak ??= ['A-01', 'A-02', 'B-01'].map(x => `CONTOH Rak ${i ? 'LA' : 'CBT'} ${x}`).join('\n');
+  for (const p of P) m.plant[p] ??= { pic: '', warna: '', item: '' };
+  plantList(m).forEach(p => {
+    const d = m.plant[p];
+    const i = P.indexOf(p);
+    d.rak ??= i === 0 || i === 1 ? ['A-01', 'A-02', 'B-01'].map(x => `CONTOH Rak ${i ? 'LA' : 'CBT'} ${x}`).join('\n') : '';
     d.jenis ??= [...J];
   });
   m.defect = m.defect.replace(/CONTOH Gudang/g, 'Warehouse');

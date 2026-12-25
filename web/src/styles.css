@@ -288,3 +288,4 @@ section.lipat:last-of-type .lanjut{visibility:hidden;height:0;min-height:0;margi
   .lembar .tbl tbody .nama,.lembar .tbl tfoot .nama,.lembar .tbl thead .nama{position:sticky;left:48px;z-index:1;box-shadow:1px 0 0 #b9c4c1}
 }
 .caridefect{margin-bottom:8px}
+.tambahplant{display:flex;gap:8px;margin-top:8px}.tambahplant input{flex:1;min-width:0}.tambahplant button{flex:none;min-height:44px;padding:0 14px}.tambahplant button:disabled{opacity:.5}
