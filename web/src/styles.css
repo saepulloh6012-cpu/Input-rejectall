@@ -54,10 +54,8 @@ summary{padding:12px 0;color:var(--head);font-weight:500;cursor:pointer}.card im
 .ch{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}.ch small,.stat small{color:var(--mut);font-size:12px}
 .stat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}.stat div{background:var(--card);border-radius:var(--r);padding:8px 2px;display:flex;flex-direction:column;align-items:center}.stat b{font-size:19px;color:var(--head)}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.tabs button{min-height:44px;font-size:13.5px}.tabs button.on{background:var(--head);border-color:var(--head);color:#fff}
-.tr{display:flex;flex-wrap:wrap;gap:8px;align-items:end;border-top:1px solid var(--line);padding:10px 0}.tr label{margin:0;flex:1 1 calc(50% - 8px);min-width:0;font-size:12px;color:var(--mut)}.tr.multi label:nth-child(2){flex-basis:100%}.tr label input,.tr label select{margin-top:4px}
 .add{width:100%;border-style:dashed;color:var(--head);font-weight:500}
 .sw{display:flex;justify-content:space-between;align-items:center;margin:0;min-height:52px;border-top:1px solid var(--line);font-size:14.5px;font-weight:400}.sw input{appearance:none;width:46px;height:26px;min-height:0;flex:none;padding:0;border:0;border-radius:13px;background:radial-gradient(circle at 13px,#fff 10px,#0000 11px) #c3cfcc}.sw input:checked{background:radial-gradient(circle at 33px,#fff 10px,#0000 11px) var(--head)}
-#save{position:sticky;bottom:calc(var(--nav) + 8px);box-shadow:0 4px 14px #0004}
 #toast{position:fixed;z-index:5;left:12px;right:12px;max-width:536px;margin:auto;bottom:calc(var(--nav) + 100px);background:#12302b;color:#fff;padding:14px 16px;border-radius:12px;box-shadow:0 6px 20px #0005}
 
 /* ===== Lapisan desain v3 ===== */
@@ -105,10 +103,8 @@ dialog{box-shadow:0 -8px 30px #0003}dialog h3::before{content:"";display:block;w
 /* setting */
 .tabs{grid-template-columns:repeat(4,1fr);gap:4px;background:#dfe8e5;padding:4px;border-radius:14px}.tabs button{border:0;background:none;border-radius:10px}.tabs button.on{background:#fff;color:var(--head);font-weight:700;box-shadow:0 1px 4px #0002}
 .stat div{border:1px solid #e1e9e6}
-.tr label{color:var(--mut)}.tr .del{width:auto;margin-left:auto;min-height:44px;border-color:#efc4c0;font-size:13px}
 .card>textarea+.add{margin-top:8px}
 #opts:not(:has(label)){padding:8px 20px 20px;color:var(--mut)}
-#save.dirty::after{content:" •";color:#ffd25e}
 /* dashboard */
 #p3>.kpi div:last-child,#p3>.kpi div:nth-child(3){background:var(--head);border-color:var(--head)}
 #p3>.kpi div:nth-child(n+3) small{color:#b9d6cf}#p3>.kpi div:nth-child(n+3) b{color:#fff}
@@ -171,7 +167,6 @@ nav button.on svg{background:#e3e9e8}
   #list>.go{max-width:320px;justify-self:center}
   #p1>details,#p2{max-width:860px}
   .tabs{grid-template-columns:repeat(7,1fr)}
-  .tr{flex-wrap:nowrap}.tr label,.tr.multi label:nth-child(2){flex:1 1 0}.tr.multi label:nth-child(2){flex-grow:2.4}.tr.multi label:first-child{flex:0 0 150px}
   dialog{margin:auto;border-radius:14px;padding-bottom:0}dialog h3::before{display:none}
   #toast{left:auto;right:24px;margin:0;width:360px}
   #dash{left:var(--side);width:calc(100% - var(--side))}
@@ -288,7 +283,6 @@ section.lipat:last-of-type .lanjut{visibility:hidden;height:0;min-height:0;margi
   .lembar .tbl tbody .nama,.lembar .tbl tfoot .nama,.lembar .tbl thead .nama{position:sticky;left:48px;z-index:1;box-shadow:1px 0 0 #b9c4c1}
 }
 .caridefect{margin-bottom:8px}
-.tambahplant{display:flex;gap:8px;margin-top:8px}.tambahplant input{flex:1;min-width:0}.tambahplant button{flex:none;min-height:44px;padding:0 14px}.tambahplant button:disabled{opacity:.5}
 /* ===== Mudah dibaca (pengguna 45+): tulisan min. 14px, abu lebih gelap, sasaran sentuh besar ===== */
 :root{--mut:#44524f}
 body{font-size:16px}
@@ -351,3 +345,58 @@ header select,header button{max-width:46vw;text-overflow:ellipsis}
 .update{position:fixed;left:calc(var(--side) + 12px);right:12px;bottom:calc(var(--nav) + 12px);z-index:40;min-height:48px;border:0;border-radius:12px;background:#1f2d2c;color:#fff;box-shadow:0 6px 24px #0004}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .who{display:flex;gap:6px;align-items:center}#sandi{min-height:40px;border:1px solid var(--line);border-radius:20px;background:#f5f6f6;color:var(--fg);font-size:13px;padding:0 12px;margin:0;width:auto}#sandi[aria-pressed=true]{border-color:var(--head)}
+/* ===== Setting: satu tinggi kontrol (48px), satu jarak (8px) ===== */
+#p2 input:not([type=checkbox]),#p2 select,#p2 .pilihplant button,#p2 .tambahplant button{height:48px;min-height:48px;margin:0;box-sizing:border-box}
+#p2 textarea{margin:6px 0 0}
+.pilihplant,.tambahplant{display:flex;gap:8px;margin-bottom:8px}
+.pilihplant select,.tambahplant input{flex:1;min-width:0}
+.pilihplant button,.tambahplant button{flex:none;width:auto;padding:0 16px;font-weight:600}
+.tambahplant button:disabled{opacity:.5}
+#p2 .tabs{grid-template-columns:repeat(12,minmax(0,1fr));margin:0}
+#p2 .tabs button{grid-column:span 3;display:flex;justify-content:center;align-items:center;gap:6px;height:44px;margin:0;padding:0 4px;font-size:14px;white-space:nowrap}
+#p2 .tabs button:nth-child(n+5){grid-column:span 4}
+#p2 .tabs small{font-size:12px;font-weight:600;opacity:.65;font-variant-numeric:tabular-nums}
+#p2 .card{margin-top:8px;padding:16px}
+#p2 .ch{margin:0 0 12px}
+#p2 .ch b{display:flex;align-items:center;gap:8px;font-size:17px}
+#p2 .ch em{font-style:normal;font-size:13px;color:var(--mut);background:#eef1f0;border-radius:10px;padding:1px 9px}
+.kosong{margin:0 0 12px;color:var(--mut)}
+#p2 .cari{width:100%;margin:0 0 12px}
+#p2 .tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end;margin:0 0 8px;padding:12px;border:1px solid var(--hair);border-radius:14px;background:#f8f9f9}
+#p2 .tr label{grid-column:1/-1;margin:0;min-width:0;font-size:14px}
+#p2 .tr label.setengah{grid-column:auto}
+#p2 .tr label input,#p2 .tr label select{display:block;width:100%;margin-top:4px;background-color:#fff}
+#p2 .tr .no{grid-column:1;grid-row:1;align-self:center;font-size:14px;font-weight:700;color:var(--mut)}
+#p2 .tr .del{grid-column:2;grid-row:1;justify-self:end;display:grid;place-items:center;width:44px;height:44px;min-height:44px;margin:0;padding:0;border:1px solid #efc4c0;border-radius:12px;background:#fff;color:var(--bad)}
+.del svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* daftar satu kolom: cukup isian dan tombol hapus sebaris, judul sudah menjelaskan isinya */
+#p2 .satu .tr{grid-template-columns:minmax(0,1fr) 48px;padding:0;border:0;background:none}
+#p2 .satu .tr label{grid-column:1}
+#p2 .satu .tr label span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#p2 .satu .tr label input{margin:0}
+#p2 .satu .tr .del{grid-column:2;grid-row:1;width:48px;height:48px;min-height:48px}
+#p2 .add{height:48px;min-height:48px;margin:4px 0 0}
+#p2 .sandi>:not(.ch){margin-top:8px}
+#p2 .sandi>label{display:block;margin-top:0}
+#p2 .jenis .sw{min-height:52px}
+.simpan{margin-top:12px}
+.simpan.ubah{position:sticky;bottom:calc(var(--nav) + 8px);z-index:2;padding:8px;background:#fffffff2;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px -8px #10201d40}
+.simpan #sm{margin:0 0 8px;text-align:center;font-size:14px;color:var(--mut)}.simpan #sm:empty{display:none}
+#p2 #save{height:48px;margin:0}
+#p2 #save:not(.dirty){background:#fff;color:var(--head);border:1px solid var(--line);box-shadow:none}
+#save.dirty::after{content:" •";color:#ffd25e}
+@media(min-width:900px){
+  #p2{max-width:920px}
+  #p2 .tabs{grid-template-columns:repeat(7,minmax(0,1fr))}#p2 .tabs button,#p2 .tabs button:nth-child(n+5){grid-column:span 1}
+  #p2 .tr,#p2 .satu .tr{grid-template-columns:var(--kolom) 48px;gap:8px;padding:0;border:0;background:none}
+  #p2 .tr label,#p2 .tr label.setengah{grid-column:auto}
+  #p2 .tr label input,#p2 .tr label select{margin-top:4px}
+  #p2 .satu .tr label input{margin:0}
+  /* judul kolom cukup sekali, di baris pertama */
+  #p2 .tr~.tr label span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #p2 .tr~.tr label input,#p2 .tr~.tr label select{margin-top:0}
+  #p2 .tr .no{display:none}
+  #p2 .tr .del,#p2 .satu .tr .del{grid-column:-2;grid-row:1;width:48px;height:48px;min-height:48px}
+  #p2 .jenis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}#p2 .jenis .ch{grid-column:1/-1}
+}
+@media(max-width:359px){#akun{max-width:136px}h1{font-size:17px}#ctx{font-size:13px}}

@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-25: Halaman Setting dirapikan: tab ringkas berjumlah, baris sejajar, tombol hapus ikon, cari di daftar panjang, tombol Simpan menempel hanya saat ada perubahan.
+
 - 2026-12-25: Halaman `siapkan.html` untuk migrasi, dan pesan kesalahan server yang menunjuk setelan yang salah.
 
 - 2026-12-25: Mode online: foto bisa disimpan di Google Drive (`apps-script/Code.gs`), data tetap di Supabase.
