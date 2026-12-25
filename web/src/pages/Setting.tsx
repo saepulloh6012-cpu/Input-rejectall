@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { putKv } from '../db';
-import { J, lines, P, plantList, ROLES, users, type Master, type User } from '../domain';
+import { J, KELOMPOK, lines, P, plantList, ROLES, users, type Master, type User } from '../domain';
 import { enqueue } from '../sync';
 
 const TAB = ['Jenis item', 'PIC', 'Coretan', 'Item', 'Defect', 'User', 'Rak'];
@@ -123,7 +123,7 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
         {tab === 0 && (
           <div className="card jenis">
             <div className="ch"><b>Jenis item aktif</b><small>Hanya yang aktif muncul di form {plant}.</small></div>
-            {J.map(j => <label className="sw" key={j}>{j}<input type="checkbox" checked={d.jenis!.includes(j)} onChange={e => cfg({ jenis: J.filter(y => (y === j ? e.target.checked : d.jenis!.includes(y))) })} /></label>)}
+            {J.map(j => <label className="sw" key={j}><span>{j}<small>{Object.keys(KELOMPOK).filter(g => g !== j && KELOMPOK[g].some(s => s.jenis === j)).join(', ')}</small></span><input type="checkbox" checked={d.jenis!.includes(j)} onChange={e => cfg({ jenis: J.filter(y => (y === j ? e.target.checked : d.jenis!.includes(y))) })} /></label>)}
           </div>
         )}
         {tab === 1 && <Tabel key={key} judul="Daftar PIC" info={`Nama yang bisa dipilih di ${plant}.`} cols={[{ t: 'Nama PIC' }]} value={d.pic} onChange={v => cfg({ pic: v })} />}

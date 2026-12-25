@@ -50,8 +50,8 @@ Di database tetapi tidak ada di sheet: status validasi, pembuat (`oleh`), riwaya
 
 | Sheet | Aplikasi |
 |---|---|
-| Master: Jenis item | pilihan Jenis item |
-| Master: Category | Sub kategori (penyaring Nama item) |
+| Master: Jenis item | Sub kategori di form (nilai inilah yang disimpan) |
+| Master: Category | memisah Fitting Lokal / Import; kelompok di form ada di `KELOMPOK` (`domain.ts`) |
 | Master: Nama Item, Article, BERAT, jenis_Fisik | Nama item, Article, tonase, saringan defect |
 | Master: HARGA, Biyaya, Total Biyaya, KELAS, Ukuran Box | belum dipakai |
 | Jenis_defect: Jenis_cacat, Asal Reject, jenis_Fisik | Jenis defect |

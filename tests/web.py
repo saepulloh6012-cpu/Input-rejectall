@@ -144,6 +144,30 @@ with sync_playwright() as p:
     expect(pg.locator('#artikel')).to_have_value('CONTOH-CBT')
     expect(pg.locator('#scan')).to_have_value('')
     expect(pg.locator('#boxid')).to_have_value('')
+    # hierarki: Jenis item = kelompok, Sub kategori = HDPE, Kelox, dst.
+    def pilih(field, teks=None):
+        pg.locator(f'#v-{field} button').click()
+        isi_opsi = pg.locator('#opts label').all_text_contents()
+        if teks:
+            pg.locator('#opts label', has_text=teks).first.click()
+        else:
+            pg.keyboard.press('Escape')
+        return isi_opsi
+    pilih('jenis', 'Pipa Project')
+    assert {'HDPE', 'Kelox', 'Pipa PPR', 'SAFE', 'JACKING'} <= set(pilih('sub'))
+    pilih('sub', 'Kelox')
+    pg.locator('#v-item button').click()
+    pg.locator('#dlg input[aria-label="Cari"]').fill('PROTEC')  # fitting Kelox tidak ada di Pipa Project
+    expect(pg.locator('#opts label')).to_have_count(0)
+    pg.keyboard.press('Escape')
+    pilih('jenis', 'Fitting')
+    assert {'Fitting Lokal', 'Fitting Import', 'Fitting PPR', 'PPSU', 'Kelox'} <= set(pilih('sub'))
+    pilih('sub', 'Kelox')
+    pg.locator('#v-item button').click()
+    pg.locator('#dlg input[aria-label="Cari"]').fill('MULTILAYER')  # pipa Kelox tidak ada di Fitting
+    expect(pg.locator('#opts label')).to_have_count(0)
+    pg.keyboard.press('Escape')
+    pilih('sub', 'Fitting Lokal')
     pg.fill('#scan', 'BOX3|TIDAK-ADA')
     pg.press('#scan', 'Enter')
     expect(pg.locator('#msg')).to_contain_text('belum ada di Master item')

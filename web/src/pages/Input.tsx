@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { db, type LocalRec } from '../db';
-import { defectUntuk, asalList, isBox, itemList, items, J, kategoriList, lines, newUid, nilai, plantList, pecahScan, cariArtikel, qtyOk, tanpaLok, today, uom, type Form, type Master, type User } from '../domain';
+import { defectUntuk, asalList, isBox, itemList, J, KELOMPOK, subKelompok, type Sub, kategoriList, lines, newUid, nilai, plantList, pecahScan, cariArtikel, qtyOk, tanpaLok, today, uom, type Form, type Master, type User } from '../domain';
 import { compress } from '../image';
 import { enqueue } from '../sync';
 import { dariTombol } from '../motion';
@@ -34,8 +34,8 @@ function derive(m: Master, user: User, f: Form): Form {
   if (n.item) {
     if (art !== n.artikel) n.scan = n.boxid = ''; // barcode lama milik item lain
     n.artikel = art;
-  } else if (!isBox(n.jenis)) n.artikel = '';
-  if (!isBox(n.jenis)) n.scan = n.boxid = '';
+  } else if (n.jenis && !isBox(n.jenis)) n.artikel = '';
+  if (n.jenis && !isBox(n.jenis)) n.scan = n.boxid = ''; // sebelum sub kategori dipilih, hasil scan dibiarkan
   return { ...n, ...nilai(m, n) };
 }
 
@@ -51,6 +51,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   const [yakin, setYakin] = useState(false);
   const [pick, setPick] = useState<string | null>(null);
   const [subPilih, setSub] = useState('');
+  const [grupPilih, setGrup] = useState('');
   const [cariDefect, setCariDefect] = useState('');
   const [buka, setBuka] = useState<string | null>('Informasi temuan'); // satu bagian terbuka
 
@@ -59,32 +60,48 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   useEffect(() => { if (!yakin) return; const t = setTimeout(() => setYakin(false), 3000); return () => clearTimeout(t); }, [yakin]);
 
   const ant = f.asal === 'Antar Site';
-  const box = isBox(f.jenis);
   const cfg = master.plant[f.plant];
-  const barang = itemList(master, f.plant, f.jenis, f.artikel);
-  const subs = [...new Set(barang.map(x => x[5]).filter(Boolean))];
-  const subTerpilih = barang.find(x => x[1] === f.item)?.[5]; // relasi item → sub kategori
-  const subAktif = subTerpilih || (subs.includes(subPilih) ? subPilih : subs.length === 1 ? subs[0] : '');
+  const daftarGrup = Object.keys(KELOMPOK).filter(g => subKelompok(master, f.plant, g).length);
+  const punya = (g: string) => subKelompok(master, f.plant, g).some(s => s.jenis === f.jenis);
+  const grup = f.jenis ? (punya(grupPilih) ? grupPilih : daftarGrup.find(punya) || '') : only(daftarGrup) || (daftarGrup.includes(grupPilih) ? grupPilih : '');
+  const subs = subKelompok(master, f.plant, grup);
+  const isiSub = (s: Sub) => itemList(master, f.plant, s.jenis, f.artikel).filter(x => s.cocok?.(x) ?? true);
+  const sejenis = subs.filter(s => s.jenis === f.jenis);
+  const sub = (f.item ? sejenis.find(s => isiSub(s).some(x => x[1] === f.item)) : undefined) // relasi item → sub kategori
+    || sejenis.find(s => s.label === subPilih) || (sejenis.length === 1 ? sejenis[0] : undefined);
+  const subAktif = sub?.label || '';
+  const box = f.jenis ? isBox(f.jenis) : grup === 'Fitting';
+  const barang = [...new Set((sub ? [sub] : subs).flatMap(s => isiSub(s).map(x => x[1])))];
   const semuaDefect = f.asal ? defectUntuk(master, f.asal, f.jenis, f.item) : [];
   const opsi: Record<string, { label: string; list: string[] }> = {
     asalplant: { label: 'Asal plant', list: plantList(master).filter(x => x !== f.plant) },
     plant: { label: ant ? 'Plant penerima' : 'Asal plant', list: plantList(master) },
-    jenis: { label: 'Jenis item', list: cfg ? (cfg.jenis || J).filter(j => items(master, f.plant, j).length) : [] },
-    sub: { label: 'Sub kategori', list: subs },
-    item: { label: 'Nama item', list: barang.filter(x => !subAktif || x[5] === subAktif).map(x => x[1]) },
+    jenis: { label: 'Jenis item', list: daftarGrup },
+    sub: { label: 'Sub kategori', list: subs.map(s => s.label) },
+    item: { label: 'Nama item', list: barang },
     kategori: { label: 'Kategori defect', list: kategoriList(master, f.asal, f.jenis) },
     rak: { label: 'Asal rak', list: lines(cfg?.rak) },
     warna: { label: 'Warna coretan', list: lines(cfg?.warna) },
   };
+  const lepas = { item: '', scan: '', boxid: '', artikel: '' };
   const change = (k: string, v: string) => {
-    if (k === 'sub') setSub(v);
-    const lepas = k === 'sub' || k === 'plant' || k === 'jenis' || (k === 'item' && !v);
-    set({ ...(k === 'sub' ? { item: '' } : { [k]: v }), ...(lepas && { scan: '', boxid: '', artikel: '' }) });
+    if (k === 'jenis') {
+      const s = subKelompok(master, f.plant, v);
+      setGrup(v); setSub('');
+      set({ ...lepas, jenis: s.length === 1 ? s[0].jenis : '' });
+    } else if (k === 'sub') {
+      setSub(v);
+      set({ ...lepas, jenis: subs.find(s => s.label === v)?.jenis || '' });
+    } else if (k === 'item' && v) {
+      const s = sub || subs.find(x => isiSub(x).some(y => y[1] === v));
+      if (s) { setSub(s.label); set({ jenis: s.jenis, item: v }); }
+    } else if (k === 'plant') { setGrup(''); set({ plant: v, ...lepas }); }
+    else set(k === 'item' ? lepas : { [k]: v });
   };
 
   const wajib: [string, string, boolean][] = [
     ['tgl', 'Tanggal', !!f.tgl], ['asal', 'Asal reject', !!f.asal], ...(ant ? [['asalplant', 'Asal plant', !!f.asalplant] as [string, string, boolean]] : []),
-    ['plant', 'Plant', !!f.plant], ['pic', 'Nama penemu', !!f.pic], ['jenis', 'Jenis item', !!f.jenis], ['item', 'Nama item', !!f.item],
+    ['plant', 'Plant', !!f.plant], ['pic', 'Nama penemu', !!f.pic], grup && !f.jenis ? ['sub', 'Sub kategori', false] : ['jenis', 'Jenis item', !!f.jenis], ['item', 'Nama item', !!f.item],
     ['defect', 'Jenis defect', !!f.defect.length], ['kategori', 'Kategori', !!f.kategori], ['qty', 'Qty', qtyOk(f.qty)],
     ...(tanpaLok(f) ? [] : [['warna', 'Warna coretan', !!f.warna] as [string, string, boolean]]),
   ];
@@ -104,10 +121,12 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
 
   function scan(value: string) {
     const kode = pecahScan(value);
-    const hit = kode ? cariArtikel(master, f.plant, f.jenis, kode.artikel) : undefined;
-    set({ scan: value, boxid: kode?.boxid || '', artikel: kode?.artikel || '', ...(value.trim() && { item: hit?.[1] || '' }) });
-    if (hit) setSub(hit[5] || '');
-    setMsg(!value.trim() || hit ? '' : !kode ? 'Format barcode salah. Harus BoxID|Article number.' : `Article number ${kode.artikel} belum ada di Master item jenis ${f.jenis}.`);
+    // cari di jenis yang dipilih dulu, lalu di semua sub Fitting
+    const calon = [...new Set([f.jenis, ...subs.map(s => s.jenis)])].filter(isBox);
+    const hit = kode ? calon.map(j => cariArtikel(master, f.plant, j, kode.artikel)).find(Boolean) : undefined;
+    set({ scan: value, boxid: kode?.boxid || '', artikel: kode?.artikel || '', ...(value.trim() && { item: hit?.[1] || '' }), ...(hit && { jenis: hit[0] }) });
+    if (hit) setSub(subKelompok(master, f.plant, 'Fitting').find(s => s.jenis === hit[0] && (s.cocok?.(hit) ?? true))?.label || '');
+    setMsg(!value.trim() || hit ? '' : !kode ? 'Format barcode salah. Harus BoxID|Article number.' : `Article number ${kode.artikel} belum ada di Master item jenis ${f.jenis || 'Fitting'}.`);
   }
   async function scanFoto(file?: File) {
     if (!file) return;
@@ -128,6 +147,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   }
   function reset(all: boolean) {
     fotoKe.current++; setFoto(null); setProses(false); setBad([]); setMsg(''); setBuka('Informasi temuan');
+    if (all) { setGrup(''); setSub(''); }
     setRaw(all ? r => ({ ...kosong(), tgl: r.tgl }) : r => ({ ...derive(master, user, r), scan: '', boxid: '', artikel: '', item: '', defect: [], kategori: '', rak: '', tumpak: '', qty: '1', nosj: '', tglkirim: '', tglsampai: '' }));
   }
   async function simpan(e: FormEvent) {
@@ -150,7 +170,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   }
 
   const fld = (k: string, req = true) => {
-    const v = k === 'sub' ? subAktif : f[k as 'plant'];
+    const v = k === 'sub' ? subAktif : k === 'jenis' ? grup : f[k as 'plant'];
     const locked = k === 'plant' && user.peran === 'PIC';
     return (
       <>
@@ -178,7 +198,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   );
   const ringkas: Record<string, string[]> = {
     'Informasi temuan': [f.asal, f.plant, f.pic],
-    Item: [f.jenis, f.item],
+    Item: [grup, subAktif !== grup ? subAktif : '', f.item],
     Defect: [f.defect.join(', '), f.kategori, f.defect.length ? f.qty + ' ' + uom(f.jenis) : ''],
     'Nilai dan tonase': [f.total && 'Rp ' + f.total, f.tonase && f.tonase + ' ton'],
     'Lokasi dan penanda': [f.warna, f.rak, f.tumpak],
@@ -224,7 +244,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
       </>)}
       {sec('Item', lengkap('jenis', 'item'), <>
         {fld('jenis')}
-        {subs.length > 0 && fld('sub', false)}
+        {subs.length > 1 && fld('sub')}
         {box && <div id="scanbox">
           <label htmlFor="scan">Scan barcode</label>
           <div className="row">
@@ -283,7 +303,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
         <button type="button" id="cancel" onClick={() => { if (yakin) { setYakin(false); reset(true); } else setYakin(true); }}>{yakin ? 'Ketuk lagi' : 'Batal'}</button>
         <button className="save">Simpan temuan</button>
       </div>
-      {pick && <Picker title={opsi[pick].label} list={opsi[pick].list} value={pick === 'sub' ? subAktif : f[pick as 'plant']} clearable={pick !== 'kategori'}
+      {pick && <Picker title={opsi[pick].label} list={opsi[pick].list} value={pick === 'sub' ? subAktif : pick === 'jenis' ? grup : f[pick as 'plant']} clearable={pick !== 'kategori'}
         empty={pick === 'rak' ? 'Belum ada rak untuk plant ini. Admin bisa menambahkan di Setting, tab Rak.' : 'Belum ada pilihan. Isi field sebelumnya dulu.'}
         onPick={v => { change(pick, v); setPick(null); }} onClose={() => setPick(null)} />}
     </form>

@@ -378,7 +378,7 @@ header select,header button{max-width:46vw;text-overflow:ellipsis}
 #p2 .add{height:48px;min-height:48px;margin:4px 0 0}
 #p2 .sandi>:not(.ch){margin-top:8px}
 #p2 .sandi>label{display:block;margin-top:0}
-#p2 .jenis .sw{min-height:52px}
+#p2 .jenis .sw{min-height:56px}#p2 .jenis small{display:block;font-size:13px;color:var(--mut)}
 .simpan{margin-top:12px}
 .simpan.ubah{position:sticky;bottom:calc(var(--nav) + 8px);z-index:2;padding:8px;background:#fffffff2;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 24px -8px #10201d40}
 .simpan #sm{margin:0 0 8px;text-align:center;font-size:14px;color:var(--mut)}.simpan #sm:empty{display:none}
@@ -400,3 +400,5 @@ header select,header button{max-width:46vw;text-overflow:ellipsis}
   #p2 .jenis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}#p2 .jenis .ch{grid-column:1/-1}
 }
 @media(max-width:359px){#akun{max-width:136px}h1{font-size:17px}#ctx{font-size:13px}}
+/* article number 14 digit harus terbaca utuh */
+#scanbox .duo{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}

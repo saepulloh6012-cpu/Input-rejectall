@@ -27,15 +27,43 @@ export const qtyOk = (v: string) => Number.isInteger(+v) && +v > 0;
 /* Katalog dari sheet Master: [jenis, sub kategori, nama, article, berat kg, jenis fisik]. Tanpa harga. */
 const perJenis = new Map<string, string[][]>();
 for (const r of katalog.item) (perJenis.get(r[0]) ?? perJenis.set(r[0], []).get(r[0])!).push(r);
-const fisikItem = new Map(katalog.item.map(r => [r[2], r[5]]));
-const subByItem = new Map(katalog.item.map(r => [r[2], r[1]]));
-/** Relasi item → sub kategori (sheet Master, kolom Category). */
+/* Di form: Jenis item = kelompok, Sub kategori = pilihan di dalamnya.
+   Yang disimpan (dan masuk rekap) tetap nilai "Jenis item" dari sheet Master: HDPE, Kelox, Fitting PPR, dst. */
+export type Sub = { label: string; jenis: string; cocok?: (x: string[]) => boolean };
+const pipa = (x: string[]) => /PIP[AE]/i.test(x[1]); // Kelox berisi pipa dan fitting sekaligus
+const sheet = (kategori?: string) => (x: string[]) => x[5] === kategori;
+const satu = (jenis: string, label = jenis, cocok?: Sub['cocok']): Sub => ({ label, jenis, cocok });
+export const KELOMPOK: Record<string, Sub[]> = {
+  'Pipa Retail': [satu('Pipa Retail')],
+  'Pipa Standart': [satu('Pipa Standart')],
+  'Pipa Project': [satu('HDPE'), satu('Kelox', 'Kelox', pipa), satu('Pipa PPR'), satu('SAFE'), satu('JACKING'), satu('Pipa Project', 'Pipa Project lain')],
+  Fitting: [
+    satu('Fitting', 'Fitting Lokal', sheet('Fittng Lokal')), satu('Fitting', 'Fitting Import', sheet('Fitting Import')),
+    satu('Fitting PPR'), satu('PPSU'), satu('Kelox', 'Kelox', x => !pipa(x)),
+    satu('Fitting', 'Fitting lain', sheet(undefined)), // item buatan Admin di Setting
+  ],
+};
+/** Jenis yang belum punya kelompok (Lite, Lok, Explas) berdiri sendiri. */
+for (const j of J) if (!Object.values(KELOMPOK).some(s => s.some(x => x.jenis === j))) KELOMPOK[j] = [satu(j)];
+
+const tuple = (r: string[]) => [r[0], r[2], r[3], '', r[4], r[1]];
+const semuaSub = Object.values(KELOMPOK).flat();
+const subRow = (r: string[]) => semuaSub.find(s => s.jenis === r[0] && (s.cocok?.(tuple(r)) ?? true));
+const subByItem = new Map(katalog.item.map(r => [r[2], subRow(r)?.label || '']));
+/** Relasi item → sub kategori (dipakai filter Dashboard). */
 export const subItem = (item: string) => subByItem.get(item) || '';
+// sheet menandai pipa Kelox sebagai fitting; defect-nya harus defect pipa
+const fisikItem = new Map(katalog.item.map(r => [r[2], r[0] === 'Kelox' && pipa(tuple(r)) ? 'Pipa' : r[5]]));
 /** Item satu jenis: [jenis, nama, article, harga, berat, sub]. Item buatan Admin di Setting didahulukan. */
 export function items(m: Master, plant: string, jenis: string) {
   const sendiri = lines(m.plant[plant]?.item).map(cols).filter(x => x[0] === jenis && x[1]);
   const ada = new Set(sendiri.map(x => x[1]));
-  return [...sendiri, ...(perJenis.get(jenis) || []).filter(r => !ada.has(r[2])).map(r => [r[0], r[2], r[3], '', r[4], r[1]])];
+  return [...sendiri, ...(perJenis.get(jenis) || []).filter(r => !ada.has(r[2])).map(tuple)];
+}
+/** Sub kategori sebuah kelompok yang punya item dan jenisnya aktif di plant itu. */
+export function subKelompok(m: Master, plant: string, kelompok: string): Sub[] {
+  const aktif = m.plant[plant]?.jenis || (m.plant[plant] ? J : []);
+  return (KELOMPOK[kelompok] || []).filter(s => aktif.includes(s.jenis) && items(m, plant, s.jenis).some(x => s.cocok?.(x) ?? true));
 }
 /** Jenis defect untuk asal dan item; bila asal itu tidak punya daftar (mis. Antar Site), pakai semua yang fisiknya cocok. */
 export function defectUntuk(m: Master, asal: string, jenis: string, item: string) {
