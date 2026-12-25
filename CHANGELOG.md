@@ -1,5 +1,6 @@
 # Changelog
 
+- Data: saring Pipa/Fitting dan plant, unduh hasil saringan ke Excel.
 - Tipografi: font Inter dan ukuran standar SaaS (isi 14px, kontrol 42px).
 - Input: kategori defect otomatis untuk asal reject Produksi dan Antar Site.
 - Input: foto bukti bisa dari kamera atau galeri.

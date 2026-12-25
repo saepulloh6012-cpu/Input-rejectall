@@ -133,6 +133,9 @@ export function barisSheet(r: Rec & { hasFoto?: boolean }): string[] {
     `${r.jenis}-${r.uid.replace(/-/g, '').slice(0, 8)}`,
   ].map(v => v ?? '');
 }
+/** Kelompok produk mengikuti form: Fitting, PPSU, dan Kelox non-pipa masuk Fitting. */
+export const produk = (r: { jenis: string; item: string }) =>
+  isBox(r.jenis) || r.jenis === 'PPSU' || (r.jenis === 'Kelox' && !pipa(['', r.item])) ? 'Fitting' : 'Pipa';
 export const toCsv = (list: Rec[]) => [SHEET, ...list.map(barisSheet)].map(b => b.map(csvCell).join(',')).join('\n');
 
 export const today = () => { const n = new Date(); return new Date(+n - n.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };

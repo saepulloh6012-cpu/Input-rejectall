@@ -1,7 +1,8 @@
 import Aksi from './Aksi';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { backup, db, getPhoto, restore, type LocalRec } from '../db';
-import { barisSheet, fmt, num, SHEET, STATUS, toCsv, type Status, type User } from '../domain';
+import { unduhExcel } from '../excel';
+import { barisSheet, fmt, num, produk, SHEET, STATUS, toCsv, type Status, type User } from '../domain';
 import { api, enqueue, ONLINE_MODE } from '../sync';
 import { hapusDummy, isDummy, isiDummy } from '../dummy';
 
@@ -25,6 +26,8 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   const [ukuran, setUkuran] = useState(50);
   const [periode, setPeriode] = useState(0);
   const [plant, setPlant] = useState('');
+  const [jenisProduk, setProduk] = useState('');
+  const [xm, setXm] = useState('');
   const [urut, setUrut] = useState<Urut>({ k: 'tgl', arah: -1 });
   const [contoh, setContoh] = useState(150);
   const [kolom, setKolom] = useState<Record<number, string>>({}); // filter per kolom di tabel, seperti Excel
@@ -36,9 +39,9 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   const deferred = useDeferredValue(kc);
   const dasar = useMemo(() => {
     const mulai = sejak(periode);
-    return records.filter(r => r.tgl >= mulai && (!plant || r.plant === plant)
+    return records.filter(r => r.tgl >= mulai && (!plant || r.plant === plant) && (!jenisProduk || produk(r) === jenisProduk)
       && [r.item, r.boxid, r.artikel, r.plant, r.defect, r.oleh, r.pic].join(' ').toLowerCase().includes(deferred));
-  }, [records, periode, plant, deferred]);
+  }, [records, periode, plant, jenisProduk, deferred]);
   const list = useMemo(() => {
     const { k, arah } = urut;
     const syarat = Object.entries(kolomTunda).filter(x => x[1].trim()).map(([i, v]) => [+i, v.trim().toLowerCase()] as const);
@@ -54,7 +57,7 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   const pindah = (ke: number) => { setHal(ke); document.getElementById('list')?.scrollIntoView({ block: 'start' }); };
   const urutkan = (k: keyof LocalRec) => { setUrut(u => ({ k, arah: u.k === k ? (u.arah === 1 ? -1 : 1) : angka.includes(k) || k === 'tgl' ? -1 : 1 })); setHal(0); };
   const csvText = useMemo(() => (csv ? toCsv(list) : ''), [csv, list]);
-  const disaring = filter !== 'Semua' || !!kc || !!periode || !!plant || Object.values(kolom).some(Boolean);
+  const disaring = filter !== 'Semua' || !!kc || !!periode || !!plant || !!jenisProduk || Object.values(kolom).some(Boolean);
   const [buka, setBuka] = useState(''); // uid baris yang rinciannya dibuka
   const terpilih = records.find(r => r.uid === buka);
   const [semua, setSemua] = useState(() => { try { return localStorage.getItem('kolom') === 'semua'; } catch { return false; } });
@@ -69,9 +72,15 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
           {['Semua', ...STATUS.filter(s => s !== 'Dihapus' && (s !== 'Menunggu SPV' || jumlah[s]))].map(n => <option key={n} value={n}>{n} ({fmt(n === 'Semua' ? dasar.length : jumlah[n] || 0)})</option>)}
         </select>
         <select aria-label="Periode" value={periode} onChange={e => { setPeriode(+e.target.value); setHal(0); }}>{PERIODE.map((n, i) => <option key={n} value={i}>{n}</option>)}</select>
-        {semuaPlant.length > 1 && <select aria-label="Saring plant" value={plant} onChange={e => { setPlant(e.target.value); setHal(0); }}><option value="">Semua plant</option>{semuaPlant.map(n => <option key={n}>{n}</option>)}</select>}
+        <select aria-label="Produk" value={jenisProduk} onChange={e => { setProduk(e.target.value); setHal(0); }}><option value="">Pipa dan Fitting</option><option>Pipa</option><option>Fitting</option></select>
+        {(semuaPlant.length > 1 || user.peran === 'Admin' || user.peran === 'Manager') && <select aria-label="Saring plant" value={plant} onChange={e => { setPlant(e.target.value); setHal(0); }}><option value="">Semua plant</option>{semuaPlant.map(n => <option key={n}>{n}</option>)}</select>}
         <button type="button" aria-pressed={semua} onClick={gantiKolom}>{semua ? 'Kolom ringkas' : 'Semua kolom'}</button>
+        <button type="button" className="excel" disabled={!list.length} onClick={async () => {
+          try { await unduhExcel(list, `temuan-reject-${jenisProduk || 'semua'}-${new Date().toLocaleDateString('sv')}.xlsx`.toLowerCase()); setXm(`${fmt(list.length)} baris diunduh ke Excel.`); }
+          catch { setXm('Gagal membuat file Excel.'); }
+        }}>Unduh Excel</button>
       </div>
+      {xm && <p role="status" className="note">{xm}</p>}
       <div id="list">
         <Tabel penuhKolom={semua} rows={tampil} semua={list} awal={p * ukuran} urut={urut} onUrut={urutkan} kolom={kolom} onKolom={k => { setKolom(k); setHal(0); }} onBuka={setBuka} />
         {list.length > 25 && (

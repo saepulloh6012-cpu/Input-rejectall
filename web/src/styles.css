@@ -495,3 +495,4 @@ input,textarea,select,button,.fld{font-size:14px}
 nav button{font-size:12px}
 /* iOS memperbesar layar bila huruf isian di bawah 16px */
 @supports (-webkit-touch-callout:none){input,select,textarea{font-size:16px!important}}
+.saring .excel{background:var(--head);border-color:var(--head);color:#fff;font-weight:600}.saring .excel:disabled{opacity:.45}
