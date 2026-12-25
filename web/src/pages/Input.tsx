@@ -190,9 +190,9 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
           <div id="v-tgl"><input type="date" id="tgl" value={f.tgl} onChange={e => set({ tgl: e.target.value })} />{err('tgl')}</div>
         </div>
         {isian('asal')}
+        {!!f.asal && <>
         {ant && isian('asalplant')}
-        {isian('plant')}
-        {isian('pic')}
+        {user.peran !== 'PIC' && <>{isian('plant')}{isian('pic')}</>}
         {isian('jenis')}
         {subs.length > 1 && isian('sub')}
         {box && <div id="scanbox" className="baris">
@@ -211,9 +211,11 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
             <label>Article<input id="artikel" placeholder="-" readOnly value={f.artikel} /></label>
           </div>
         </div>}
-        {isian('item')}
+        {!!(f.jenis || grup) && isian('item')}
+        </>}
+        {!!f.item && <>
         {isian('defect')}
-        {isian('kategori')}
+        {!ant && isian('kategori')}
         <div className="baris" data-s="qty">
           <label htmlFor="qty" className="lb req">Qty reject{f.jenis ? ` (${uom(f.jenis)})` : ''}</label>
           <div id="v-qty">
@@ -239,6 +241,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
           {isian('warna')}
         </>}
         {ant && <div className="baris">{input('nosj', 'No. SJ')}<div className="duo">{input('tglkirim', 'Tgl pengiriman', 'date')}{input('tglsampai', 'Tgl sampai', 'date')}</div></div>}
+        </>}
       </div>
       <p id="msg" role="status">{msg}</p>
       <div className="bar">

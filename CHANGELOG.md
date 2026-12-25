@@ -1,5 +1,6 @@
 # Changelog
 
+- Input: isian muncul sesuai pilihan (seperti Show_If AppSheet).
 - Input: kembali ke satu form gaya AppSheet; semua isian terlihat, daftar panjang dibuka sebagai layar pilih.
 - Input: harga, total, dan tonase tidak ditampilkan di form (tetap dihitung dan disimpan).
 - 2026-12-25: Tampilan HP bergaya aplikasi: bar atas berwarna, pilihan berupa baris penuh, tombol Kembali, tombol + di Data.
