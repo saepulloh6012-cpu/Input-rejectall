@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-25: Tampilan HP bergaya aplikasi: bar atas berwarna, pilihan berupa baris penuh, tombol Kembali, tombol + di Data.
+
 - 2026-12-25: Form input satu layar: satu pertanyaan per langkah, otomatis maju, tanpa bagian lipat dan jendela pilihan.
 
 - 2026-12-25: Dashboard: pilihan Satuan dihapus; satu panel eksekutif menampilkan jumlah, tonase, dan nilai sekaligus, plus 10 item kerugian terbesar.

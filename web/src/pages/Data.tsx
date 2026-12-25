@@ -90,6 +90,7 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
           </div>
         )}
       </div>
+      {user.peran === 'PIC' && <button type="button" className="fab" aria-label="Tambah temuan" onClick={onInput}>+</button>}
       {terpilih && <Rincian key={terpilih.uid} r={terpilih} user={user} onChanged={onChanged} tutup={() => setBuka('')} />}
       <details id="ekspor" onToggle={e => setCsv(e.currentTarget.open)}>
         <summary>Ekspor CSV</summary>

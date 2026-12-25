@@ -156,6 +156,9 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
     ['jenis', grup], ['sub', subAktif !== grup ? subAktif : ''], ['item', f.item], ['defect', f.defect.join(', ')],
     ['kategori', f.kategori], ['warna', tanpaLok(f) ? '' : f.warna],
   ] as [string, string][]).filter(x => x[1] && x[0] !== langkah);
+  // Kembali: ke jawaban tepat sebelum langkah yang sedang tampil (lewati yang terkunci)
+  const urutan = ['tgl', 'asal', 'asalplant', 'plant', 'pic', 'jenis', 'sub', 'item', 'defect', 'kategori', 'warna', 'akhir'];
+  const sebelumnya = [...jawaban].reverse().find(([k]) => k !== 'tgl' && urutan.indexOf(k) < urutan.indexOf(langkah) && !(user.peran === 'PIC' && (k === 'plant' || k === 'pic')))?.[0];
   const judul: Record<string, string> = {
     tgl: 'Tanggal temuan', asal: 'Asal reject', asalplant: 'Dari plant mana?', plant: ant ? 'Plant penerima' : 'Plant', pic: 'Siapa yang menemukan?',
     jenis: 'Jenis item', sub: 'Sub kategori', item: 'Item yang mana?', defect: 'Apa defectnya?', kategori: 'Kategori defect', warna: 'Warna coretan', akhir: 'Jumlah dan bukti',
@@ -181,7 +184,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   return (
     <form id="p0" noValidate hidden={hidden} onSubmit={simpan}>
       {jawaban.length > 0 && (
-        <div className="jawaban" aria-label="Sudah diisi, ketuk untuk mengubah">
+        <div className="jawaban" aria-label="Sudah diisi, ketuk untuk mengubah" ref={d => { if (d) d.scrollLeft = d.scrollWidth; }}>
           {jawaban.map(([k, v]) => <button type="button" key={k} data-k={k} disabled={user.peran === 'PIC' && (k === 'plant' || k === 'pic')} aria-label={`Ubah ${judul[k]}: ${v}`} onClick={() => { setCari(''); setUbah(k); }}>{v}</button>)}
         </div>
       )}
@@ -253,6 +256,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
       <p id="msg" role="status">{msg}</p>
       <div className="bar">
         <progress id="pg" max={wajib.length} value={wajib.length - sisa.length} aria-label="Kelengkapan" />
+        <button type="button" id="back" disabled={!sebelumnya} onClick={() => { setCari(''); setUbah(sebelumnya!); }}>‹ Kembali</button>
         <button type="button" id="cancel" onClick={() => { if (yakin) { setYakin(false); reset(true); } else setYakin(true); }}>{yakin ? 'Ketuk lagi' : 'Batal'}</button>
         <button className="save">Simpan temuan</button>
       </div>
