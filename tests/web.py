@@ -339,10 +339,37 @@ with sync_playwright() as p:
 
         p5.locator('.tabs button', has_text='Item').click()
         n = p5.locator('#mf .tr').count()
-        judul = ['Jenis', 'Nama item', 'Article number', 'Harga (Rp)', 'Berat (kg)']
-        impor('Master item', xlsx([judul, ['Fitting', 'SOCKET AW 1/2"', '', '2500', ''], ['fitting', 'socket aw 1/2"', '', '3000', ''], ['Tidak Ada', 'x', '', '', '']]), '1 baru, 0 diperbarui, 0 sudah ada (tidak digandakan), 1 dilewati')
-        impor('Master item', xlsx([judul, ['Fitting', 'SOCKET AW 1/2"', '', '4000', '']]), '0 baru, 1 diperbarui')
-        expect(p5.locator('#mf .tr')).to_have_count(n + 1)
+        # seluruh master diunduh lalu diimport apa adanya: tidak ada yang bertambah
+        with p5.expect_download() as d:
+            p5.get_by_role('button', name='Unduh semua master').click()
+        semua = d.value.path()
+        impor('Master item', semua, '0 baru, 0 diperbarui')
+        expect(p5.locator('#mf .tr')).to_have_count(n)
+
+        def xlsx6(baris):
+            from xml.sax.saxutils import escape
+            tujuan = pathlib.Path(tempfile.mkdtemp()) / 'j.xlsx'
+            asal = zipfile.ZipFile(semua)
+            data = ''.join('<row r="%d">%s</row>' % (m + 1, ''.join('<c r="%s%d" t="inlineStr"><is><t>%s</t></is></c>' % ('ABCDEF'[i], m + 1, escape(str(v))) for i, v in enumerate(r))) for m, r in enumerate(baris))
+            with zipfile.ZipFile(tujuan, 'w') as z:
+                for f in asal.namelist():
+                    x = asal.read(f)
+                    if f.startswith('xl/worksheets/sheet'):
+                        x = __import__('re').sub(rb'<sheetData>.*</sheetData>', lambda _: ('<sheetData>%s</sheetData>' % data).encode(), x, flags=__import__('re').S)
+                    z.writestr(f, x)
+            return str(tujuan)
+
+        judul = ['Jenis item', 'Sub kategori', 'Nama item', 'Article number', 'Harga (Rp)', 'Berat (kg)']
+        impor('Master item', xlsx6([judul, ['', '', 'SOCKET AW 1/2"', '', '2500', ''], ['', '', 'socket aw 1/2"', '', '3000', '']]), '0 baru, 1 diperbarui')
+        impor('Master item', xlsx6([judul, ['', '', 'SOCKET AW 1/2"', '', '4000', ''], ['Fitting', 'Fitting Import', 'ITEM BARU X', 'A1', '100', '1'],
+              ['Pipa Project', 'PPSU', 'salah pasangan', '', '', ''], ['', '', 'tanpa jenis', '', '', '']]), '1 baru, 1 diperbarui, 0 sudah ada (tidak digandakan), 2 dilewati')
+        expect(p5.locator('#mf .tr')).to_have_count(n + 2)
+        baris = p5.locator('#mf .tr').last
+        expect(baris.locator('select').nth(1)).to_have_value('Fitting Import')
+        baris.locator('select').nth(0).select_option('Pipa Project')
+        expect(baris.locator('select').nth(1)).to_have_value('HDPE')  # sub mengikuti jenis
+        baris.locator('select').nth(0).select_option('Fitting')
+        baris.locator('select').nth(1).select_option('Fitting Import')
         p5.click('#save')
         expect(p5.locator('#sm')).to_contain_text('tersimpan')
         # harga hasil import terpakai; article dan berat dari sheet tidak hilang
@@ -352,6 +379,9 @@ with sync_playwright() as p:
         jawab(p5, 'sub', 'Fitting Lokal')
         jawab(p5, 'item', 'SOCKET AW 1/2"')
         expect(p5.locator('#artikel')).to_have_value('20014101022000')
+        jawab(p5, 'sub', 'Fitting Import')  # item tambahan Admin masuk sub yang dipilih
+        jawab(p5, 'item', 'ITEM BARU X')
+        expect(p5.locator('#artikel')).to_have_value('A1')
 
     assert not errs, errs
     b.close()

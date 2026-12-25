@@ -3,15 +3,17 @@ import { putKv } from '../db';
 import { BAGIAN, J, KELOMPOK, lines, P, plantList, ROLES, users, type Master, type User } from '../domain';
 import { enqueue } from '../sync';
 import { bacaExcel, unduhTemplate } from '../excel';
-import { gabung } from '../impor';
+import { gabung, type Aturan } from '../impor';
+import { dariTabel, KELOMPOK_ITEM, keTabel, KOLOM_ITEM, lengkapiItem, sheetTabel, SUB_ITEM, subDari } from '../masterItem';
 
 const TAB = ['Jenis item', 'PIC', 'Coretan', 'Item', 'Defect', 'User', 'Rak'];
 /** w: lebar kolom di layar lebar. setengah: di HP berbagi baris dengan kolom sebelah. */
-type Col = { t: string; o?: readonly string[]; pilih?: readonly string[]; aktif?: (baris: string[]) => boolean; num?: boolean; kunci?: boolean; w?: string; setengah?: boolean };
+type Col = { t: string; o?: readonly string[]; pilih?: readonly string[]; aktif?: (baris: string[]) => boolean; num?: boolean; kunci?: boolean; w?: string; setengah?: boolean; alias?: string; opsi?: (baris: string[]) => string[] };
 const HAPUS = 'M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5';
 
 /** Tabel berbasis teks "a|b|c" per baris. Baris kosong tidak ikut tersimpan. */
-function Tabel({ judul, berkas = judul, info, cols, value, onChange }: { judul: string; berkas?: string; info: string; cols: Col[]; value: string; onChange: (v: string) => void }) {
+type TabelProps = { judul: string; berkas?: string; info: string; cols: Col[]; value: string; onChange: (v: string) => void; aturan?: Aturan; kelas?: string };
+function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kelas = '' }: TabelProps) {
   const id = useRef(0);
   const row = (v: string[]) => ({ id: ++id.current, v: cols.map((c, i) => v[i] || c.o?.[0] || '') });
   const [rows, setRows] = useState(() => lines(value).map(l => row(l.split('|'))));
@@ -24,11 +26,21 @@ function Tabel({ judul, berkas = judul, info, cols, value, onChange }: { judul: 
   const [laporan, setLaporan] = useState<{ teks: string; salah: string[] } | null>(null);
   const kolom = satu ? [{ ...cols[0], kunci: true }] : cols;
   const nilaiRows = () => rows.map(r => r.v).filter(v => v.some((x, i) => !cols[i].o && x.trim()));
+  const namaFile = (awalan: string) => `${awalan}-${berkas}.xlsx`.toLowerCase().replace(/\s+/g, '-');
+  const unduh = (isi: string[][], nama: string) => unduhTemplate(cols.map(c => c.t), isi, nama).catch(() => setLaporan({ teks: 'File Excel tidak bisa dibuat. Coba lagi saat online.', salah: [] }));
+  /** Semua data bawaan, dengan perubahan milik tabel ini di atasnya. */
+  const semua = () => {
+    const i = kolom.findIndex(c => c.kunci);
+    const sendiri = nilaiRows();
+    const punya = new Set(sendiri.map(r => r[i].toLowerCase()));
+    return [...sendiri, ...aturan!.dasar!.filter(r => !punya.has(r[i].toLowerCase()))].sort((a, b) => `${a[0]}|${a[1]}|${a[i]}`.localeCompare(`${b[0]}|${b[1]}|${b[i]}`, 'id', { numeric: true }));
+  };
   async function impor(file?: File) {
     if (!file) return;
     setLaporan({ teks: 'Membaca file…', salah: [] });
     try {
-      const h = gabung(kolom, nilaiRows(), await bacaExcel(file));
+      // pilihan yang saling bergantung diperiksa oleh aturan.lengkapi, bukan per kolom
+      const h = gabung(aturan?.lengkapi ? kolom.map(c => (c.opsi || c.alias ? { ...c, o: undefined } : c)) : kolom, nilaiRows(), await bacaExcel(file), aturan);
       if (h.baru || h.diperbarui) commit(h.rows.map(row));
       setCari('');
       setLaporan({
@@ -43,12 +55,13 @@ function Tabel({ judul, berkas = judul, info, cols, value, onChange }: { judul: 
   const kata = cari.trim().toLowerCase();
   const tampil = rows.map((r, n) => ({ r, n })).filter(x => !kata || x.r.v.join(' ').toLowerCase().includes(kata));
   return (
-    <div className={'card grup' + (satu ? ' satu' : '')} style={{ '--kolom': cols.filter(c => !c.pilih).map(c => c.w || 'minmax(0,1fr)').join(' ') } as CSSProperties}>
+    <div className={`card grup ${kelas}` + (satu ? ' satu' : '')} style={{ '--kolom': cols.filter(c => !c.pilih).map(c => c.w || 'minmax(0,1fr)').join(' ') } as CSSProperties}>
       <div className="ch"><b>{judul}<em>{rows.length}</em></b><small>{info}</small></div>
       <div className="excel-alat">
-        <button type="button" onClick={() => unduhTemplate(cols.map(c => c.t), nilaiRows(), `template-${berkas}.xlsx`.toLowerCase().replace(/\s+/g, '-')).catch(() => setLaporan({ teks: 'Template tidak bisa dibuat. Coba lagi saat online.', salah: [] }))}>Template Excel</button>
+        <button type="button" onClick={() => unduh(nilaiRows(), namaFile('template'))}>Template Excel</button>
         <label>Import Excel<input type="file" accept=".xlsx" aria-label={`Import Excel ${judul}`} onChange={e => { impor(e.target.files?.[0]); e.target.value = ''; }} /></label>
       </div>
+      {aturan?.dasar && <button type="button" className="add semua" onClick={() => unduh(semua(), namaFile('master'))}>Unduh semua master ({semua().length.toLocaleString('id-ID')} item)</button>}
       {laporan && <div className="laporan" role="status"><p>{laporan.teks}</p>{laporan.salah.map(x => <small key={x}>{x}</small>)}</div>}
       {rows.length > 8 && <input type="search" className="cari" aria-label={`Cari di ${judul}`} placeholder="Cari…" value={cari} onChange={e => setCari(e.target.value)} />}
       {!tampil.length && <p className="kosong">{rows.length ? 'Tidak ada yang cocok.' : 'Belum ada isi.'}</p>}
@@ -56,7 +69,13 @@ function Tabel({ judul, berkas = judul, info, cols, value, onChange }: { judul: 
         <div className="tr" key={r.id}>
           {!satu && <span className="no">Baris {n + 1}</span>}
           {cols.map((c, i) => {
-            const set = (x: string) => commit(rows.map(y => (y.id === r.id ? { ...y, v: y.v.map((z, j) => (j === i ? x : z)) } : y)));
+            const set = (x: string) => commit(rows.map(y => {
+              if (y.id !== r.id) return y;
+              const v = y.v.map((z, j) => (j === i ? x : z));
+              // pilihan turunan (sub kategori) menyesuaikan pilihan induknya
+              cols.forEach((k, j) => { if (k.opsi && !k.opsi(v).includes(v[j])) v[j] = k.opsi(v)[0] || ''; });
+              return { ...y, v };
+            }));
             if (c.pilih) { // beberapa pilihan, disimpan dipisah koma; kosong = semua
               const dipilih = r.v[i].split(',').map(x => x.trim()).filter(Boolean);
               return (
@@ -74,7 +93,7 @@ function Tabel({ judul, berkas = judul, info, cols, value, onChange }: { judul: 
             }
             return (
               <label key={c.t} className={c.setengah ? 'setengah' : undefined}><span>{c.t}</span>
-                {c.o ? <select value={r.v[i]} onChange={e => set(e.target.value)}>{c.o.map(o => <option key={o}>{o}</option>)}</select>
+                {c.o ? <select value={r.v[i]} onChange={e => set(e.target.value)}>{(c.opsi?.(r.v) || c.o).map(o => <option key={o}>{o}</option>)}</select>
                   : <input inputMode={c.num ? 'decimal' : undefined} value={r.v[i]} onChange={e => set(e.target.value)} />}
               </label>
             );
@@ -170,7 +189,14 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
         )}
         {tab === 1 && <Tabel key={key} judul="Daftar PIC" berkas={`pic ${plant}`} info={`Nama yang bisa dipilih di ${plant}.`} cols={[{ t: 'Nama PIC' }]} value={d.pic} onChange={v => cfg({ pic: v })} />}
         {tab === 2 && <Tabel key={key} judul="Warna coretan" berkas={`warna ${plant}`} info={`Standar coretan ${plant}.`} cols={[{ t: 'Warna' }]} value={d.warna} onChange={v => cfg({ warna: v })} />}
-        {tab === 3 && <Tabel key={key} judul="Master item" berkas={`item ${plant}`} info={`Item, article number, harga, dan berat di ${plant}.`} cols={[{ t: 'Jenis', o: J, w: '150px', kunci: true }, { t: 'Nama item', w: 'minmax(0,2.4fr)', kunci: true }, { t: 'Article number' }, { t: 'Harga (Rp)', num: true, setengah: true, w: '110px' }, { t: 'Berat (kg)', num: true, setengah: true, w: '90px' }]} value={d.item} onChange={v => cfg({ item: v })} />}
+        {tab === 3 && <Tabel key={key} kelas="itemtabel" judul="Master item" berkas={`item ${plant}`}
+          info={`Item dari sheet Master sudah tersedia. Tabel ini berisi tambahan dan perubahan (mis. harga) untuk ${plant}.`}
+          cols={[
+            { t: KOLOM_ITEM[0], o: KELOMPOK_ITEM }, { t: KOLOM_ITEM[1], o: SUB_ITEM, opsi: v => subDari(v[0]), alias: 'Jenis' }, { t: KOLOM_ITEM[2], kunci: true },
+            { t: KOLOM_ITEM[3] }, { t: KOLOM_ITEM[4], num: true, setengah: true }, { t: KOLOM_ITEM[5], num: true, setengah: true },
+          ]}
+          aturan={{ dasar: sheetTabel(), lengkapi: lengkapiItem }}
+          value={lines(d.item).map(x => keTabel(x).join('|')).join('\n')} onChange={v => cfg({ item: lines(v).map(x => dariTabel(x.split('|'))).join('\n') })} />}
         {tab === 4 && <>
           <Tabel key={`defect-${versi}`} judul="Jenis defect" info="Berlaku untuk semua plant, sesuai asal reject." cols={[{ t: 'Asal reject', kunci: true }, { t: 'Jenis defect', kunci: true }, { t: 'Jenis fisik', o: ['Semua', 'Pipa', 'Fitting'] }]} value={m.defect} onChange={v => touch({ ...m, defect: v })} />
           <Tabel key={`kategori-${versi}`} judul="Category defect" info="Pilih jenis item untuk tiap category. Semua = muncul di semua jenis." cols={[{ t: 'Category', kunci: true }, { t: 'Berlaku untuk', o: ['Semua', ...J], kunci: true }]} value={m.kategori || ''} onChange={v => touch({ ...m, kategori: v })} />

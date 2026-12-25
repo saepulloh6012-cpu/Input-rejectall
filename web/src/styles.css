@@ -518,3 +518,13 @@ nav button{font-size:12px}
 #p2 .excel-alat label:focus-within{outline:3px solid var(--brass);outline-offset:2px}
 .laporan{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#eef1f0}.laporan p{margin:0;font-weight:600}.laporan small{display:block;color:var(--bad)}
 @media(min-width:900px){#p2 .excel-alat{grid-template-columns:180px 180px;justify-content:end}}
+/* Master item: di layar lebar dua baris per item supaya nama tidak terpotong */
+#p2 .add.semua{margin:0 0 12px}
+@media(min-width:900px){
+  #p2 .itemtabel .tr{grid-template-columns:repeat(12,minmax(0,1fr)) 48px;border-bottom:1px solid var(--hair);border-radius:0;padding-bottom:12px;margin-bottom:12px}
+  #p2 .itemtabel .tr label{grid-column:span 3}#p2 .itemtabel .tr label:nth-of-type(3){grid-column:span 6}
+  #p2 .itemtabel .tr label:nth-of-type(n+4){grid-column:span 4}
+  #p2 .itemtabel .tr label span{position:static;width:auto;height:auto;clip-path:none}
+  #p2 .itemtabel .tr label input,#p2 .itemtabel .tr label select{margin-top:4px}
+  #p2 .itemtabel .tr .del{grid-column:13;grid-row:1;align-self:end}
+}

@@ -60,15 +60,25 @@ const subByItem = new Map(katalog.item.map(r => [r[2], subRow(r)?.label || '']))
 export const subItem = (item: string) => subByItem.get(item) || '';
 // sheet menandai pipa Kelox sebagai fitting; defect-nya harus defect pipa
 const fisikItem = new Map(katalog.item.map(r => [r[2], r[0] === 'Kelox' && pipa(tuple(r)) ? 'Pipa' : r[5]]));
+// master item bisa ribuan baris dan dibaca berkali-kali tiap render: urai sekali saja
+const uraian = new Map<string, string[][]>();
+function barisItem(teks = '') {
+  let x = uraian.get(teks);
+  if (!x) {
+    if (uraian.size > 8) uraian.clear();
+    uraian.set(teks, (x = lines(teks).map(cols)));
+  }
+  return x;
+}
 /** Item satu jenis: [jenis, nama, article, harga, berat, sub]. Item buatan Admin di Setting didahulukan. */
 export function items(m: Master, plant: string, jenis: string) {
-  const sendiri = lines(m.plant[plant]?.item).map(cols).filter(x => x[0] === jenis && x[1]);
+  const sendiri = barisItem(m.plant[plant]?.item).filter(x => x[0] === jenis && x[1]);
   const ada = new Set(sendiri.map(x => x[1]));
   const sheet = new Map((perJenis.get(jenis) || []).map(r => [r[2], tuple(r)]));
   // item sheet yang diisi ulang Admin (mis. harga lewat import): sel kosong tetap memakai data sheet
   const gabungan = sendiri.map(x => {
     const k = sheet.get(x[1]);
-    return k ? [x[0], x[1], x[2] || k[2], x[3] || '', x[4] || k[4], k[5]] : x;
+    return k ? [x[0], x[1], x[2] || k[2], x[3] || '', x[4] || k[4], x[5] || k[5]] : x;
   });
   return [...gabungan, ...[...sheet.values()].filter(r => !ada.has(r[1]))];
 }
