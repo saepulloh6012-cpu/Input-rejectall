@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { migrate } from './db';
-import '@fontsource-variable/plus-jakarta-sans';
+import '@fontsource-variable/inter';
 import './styles.css';
 import './motion.css';
 

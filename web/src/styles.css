@@ -182,7 +182,7 @@ nav button.on svg{background:#e3e9e8}
 @media(min-width:900px){#list>.mode,#list>.tbl{grid-column:1/-1;margin:0}}
 /* ===== Tema enterprise ===== */
 :root{--head:#213a37;--accent:#213a37;--fg:#15211f;--mut:#5c6b68;--line:#d9dfdd;--hair:#e7ebea;--brass:#b08d57;--lift:0 1px 2px #10201d0a,0 8px 24px -12px #10201d1f}
-body,input,textarea,select,button,h1,#akun{font-family:'Plus Jakarta Sans Variable',system-ui,sans-serif}
+body,input,textarea,select,button,h1,#akun{font-family:'Inter Variable',system-ui,sans-serif}
 body{background:#f5f6f6;color:var(--fg);-webkit-font-smoothing:antialiased}
 header{background:#ffffffeb;backdrop-filter:blur(12px);color:var(--fg);border-bottom:1px solid var(--hair)}
 h1{font-size:19px;font-weight:700;letter-spacing:-.02em}#ctx{color:var(--mut)}
@@ -478,3 +478,20 @@ header select,header button{max-width:46vw;text-overflow:ellipsis}
 .pilih .isi button{display:block;width:100%;min-height:52px;padding:10px 16px;text-align:left;background:#fff;border:0;border-bottom:1px solid var(--line);border-radius:0}
 .pilih .isi button.on{background:var(--head);color:#fff}
 #p0.appsheet .bar{grid-template-columns:1fr 2fr}
+
+/* ===== Skala tipografi SaaS: isi 14px, label 13px, judul 18px, kontrol 42px ===== */
+body{font-size:14px;line-height:1.5}
+h1{font-size:18px;letter-spacing:-.01em}
+input,textarea,select,button,.fld{font-size:14px}
+.appsheet .kertas{padding:2px 14px}
+.appsheet .baris{padding:12px 0}
+.appsheet .lb,.appsheet label{font-size:13px;font-weight:500}
+.appsheet :is(input:not([type=file]),.fld),.appsheet .seg button{min-height:42px;font-weight:500;border-radius:8px}
+.appsheet .seg button{padding:4px 12px}
+.appsheet .qty button{width:48px;min-height:42px;font-size:20px;border-radius:8px}.appsheet .qty input{font-size:16px;font-weight:600}
+.appsheet label.cam{min-height:42px;border-radius:8px;font-weight:500}.appsheet .row .cam{width:48px}
+#p0.appsheet .bar button{min-height:44px;font-size:14px;font-weight:600;border-radius:8px}
+.pilih header b{font-size:16px}.pilih .isi button{min-height:46px;font-size:14px}.pilih>input{min-height:42px}
+nav button{font-size:12px}
+/* iOS memperbesar layar bila huruf isian di bawah 16px */
+@supports (-webkit-touch-callout:none){input,select,textarea{font-size:16px!important}}

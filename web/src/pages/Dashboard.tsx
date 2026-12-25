@@ -16,6 +16,6 @@ export default function Dashboard({ records, plant, aktif }: { records: LocalRec
   return <iframe ref={ref} name={plant} id="dash" className={aktif ? '' : 'sembunyi'} onLoad={e => {
     const doc = e.currentTarget.contentDocument;
     const css = [...document.styleSheets].flatMap(s => [...s.cssRules]).filter(r => r instanceof CSSFontFaceRule).map(r => r.cssText).join('');
-    doc?.head.append(Object.assign(doc.createElement('style'), { textContent: css + ":root{--font:'Plus Jakarta Sans Variable',system-ui,sans-serif}" }));
+    doc?.head.append(Object.assign(doc.createElement('style'), { textContent: css + ":root{--font:'Inter Variable',system-ui,sans-serif}" }));
   }} title="Dashboard" src={`${import.meta.env.BASE_URL}dashboard.html#app`} allowFullScreen style={{ top, height: `calc(100% - ${top}px - var(--nav))` }} />;
 }
