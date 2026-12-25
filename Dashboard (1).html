@@ -507,22 +507,6 @@ body:not(.satu-layar) .tv-exit{display:none}
 button{transition:background-color .15s,border-color .15s,color .15s,transform .1s;-webkit-tap-highlight-color:transparent}
 button:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-.tiga{background:var(--surface);border:1px solid var(--line-strong);border-radius:12px;padding:14px;margin-bottom:13px}
-.tiga__angka{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px}
-.tiga__angka>div{min-width:0;background:var(--biru);color:#fff;border-radius:10px;padding:10px 12px}
-.tiga__angka span{display:block;font-size:12px;font-weight:700;letter-spacing:.4px}
-.tiga__angka b{display:block;font-size:30px;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.tiga__angka small{font-size:13px}
-.tiga__pilih{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0 6px;color:var(--muted);font-size:13px}
-.tiga__pilih button{min-height:36px;padding:0 14px;border:1px solid var(--line-strong);border-radius:18px;background:#fff;font:700 13px var(--font);color:var(--txt);cursor:pointer}
-.tiga__pilih button[aria-pressed=true]{background:var(--biru);border-color:var(--biru);color:#fff}
-.tiga table{width:100%;font-variant-numeric:tabular-nums}
-.tiga th{position:static;background:#EFEFEC}
-.tiga th button{border:0;background:none;font:inherit;color:inherit;cursor:pointer;min-height:32px;padding:0;text-transform:inherit}
-.tiga th:not(:first-child),.tiga td:not(:first-child){text-align:right;width:1%}
-.tiga td:first-child{white-space:normal;overflow-wrap:anywhere}
-.tiga__lagi{width:100%;min-height:40px;border:0;background:none;color:var(--biru);font:700 13px var(--font);cursor:pointer}
-.tiga p{margin:4px 0 0;color:var(--muted);font-size:12px}
 @media screen and (max-width:720px){
   html,body{height:auto}
   body{-webkit-tap-highlight-color:transparent;overflow-x:hidden}
@@ -573,15 +557,6 @@ button:active{transform:scale(.97)}
   .kpi__note{font-size:12px}
   .kpi__spark{height:24px;margin-top:4px}
 
-  /* di HP, tiga angka sudah ada di panel atas */
-  #tiga~.kpis>.kpi:nth-child(-n+3){display:none}
-  .tiga{padding:8px;margin-bottom:8px}
-  .tiga__angka{grid-template-columns:1fr 1fr;gap:6px}
-  .tiga__harga{grid-column:1/-1}
-  .tiga__angka b{font-size:28px}
-  .tiga__pilih button{min-height:44px}
-  .tiga th,.tiga td{padding:9px 5px;font-size:12.5px}
-  .tiga th button{min-height:44px}
 
   .insight{padding:12px}
   .insight li{font-size:14px;line-height:1.5}
@@ -744,12 +719,7 @@ body.di-aplikasi:not(.satu-layar) .hero h1{display:none}
         <div class="seg" id="produkSeg"></div>
         <span class="toolbar__label">Plant</span>
         <div class="seg" id="plantSeg"></div>
-        <span class="toolbar__label">Satuan</span>
-        <div class="seg" id="metricSeg">
-          <button class="is-on" onclick="setMetric('qty',this)">Jumlah</button>
-          <button onclick="setMetric('kg',this)">Berat</button>
-          <button onclick="setMetric('rp',this)">Rupiah</button>
-        </div>
+        
       </div>
       <div class="toolbar__baris toolbar__baris--filter">
         <span class="toolbar__label">Filter</span>
@@ -1823,6 +1793,68 @@ function layarPenuh(rows, years, banyakTahun) {
 /* ============================================================
    3.6 PENYUSUNAN TAMPILAN
    ========================================================== */
+/* ---- Panel eksekutif: batang, tonase, dan rupiah sekaligus, tanpa pilihan satuan ---- */
+function eksekutif(rows){
+  var seri = [
+    { n:'Jumlah', c:'#213a37', get:function(r){ return r.qty; }, fmt:function(v){ return num(v); }, sat:sat() },
+    { n:'Tonase', c:'#a9762a', get:function(r){ return r.kg; }, fmt:function(v){ return num(v / 1000, 2); }, sat:'ton' },
+    { n:'Nilai kerugian', c:'#4f6f52', get:function(r){ return r.rp; }, fmt:rupiahRingkas, sat:'' }
+  ];
+  seri.forEach(function(s){ s.m = perBulan(rows, s.get); s.total = total(rows, s.get); });
+  var label = seri[0].m.labels, awal = Math.max(0, label.length - 12);
+  label = label.slice(awal);
+
+  var angka = seri.map(function(s, j){
+    var v = s.m.vals, kini = v[v.length - 1] || 0, lalu = v[v.length - 2] || 0;
+    var utama = ['<span id="tigaQty">' + num(s.total) + '</span> <small>' + sat() + '</small>',
+      '<span id="tigaTon">' + num(s.total / 1000, 3) + ' <small>ton</small></span>',
+      '<span id="tigaRp">' + rupiah(s.total) + '</span>'][j];
+    return '<div class="eks__angka" style="--c:' + s.c + '"><span>' + s.n + '</span><b>' + utama + '</b><em>' + esc(label[label.length - 1] || '') + ': ' + s.fmt(kini)
+      + (s.sat ? ' ' + s.sat : '') + '</em>' + (lalu ? pillDelta(kini, lalu) : '') + '</div>';
+  }).join('');
+
+  var wadah = document.getElementById('content').clientWidth || window.innerWidth;
+  var W = Math.max(300, Math.min(1200, wadah - 40)), tinggi = 104, H = tinggi * 3 + 28;
+  var kolom = (W - 8) / (label.length || 1), lebar = Math.min(48, kolom * 0.62);
+  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="group" aria-label="Jumlah, tonase, dan nilai per bulan">';
+  seri.forEach(function(s, j){
+    var atas = j * tinggi, dasar = atas + tinggi - 8, v = s.m.vals.slice(awal), maks = Math.max.apply(null, v.concat([0]));
+    svg += '<text x="4" y="' + (atas + 16) + '" font-weight="700" fill="' + s.c + '">' + s.n + (s.sat ? ' (' + s.sat + ')' : ' (Rp)') + '</text>'
+      + '<line x1="4" x2="' + (W - 4) + '" y1="' + dasar + '" y2="' + dasar + '" stroke="#d9dfdd"/>';
+    if (!maks) { svg += '<text x="' + (W / 2) + '" y="' + (atas + 62) + '" text-anchor="middle" fill="#5c6b68">Belum ada data '
+      + (j === 2 ? 'harga' : j === 1 ? 'berat' : 'jumlah') + '</text>'; return; }
+    v.forEach(function(x, i){
+      var h = x ? Math.max(2, x / maks * (tinggi - 48)) : 0, cx = 4 + kolom * i + kolom / 2;
+      svg += '<rect x="' + (cx - lebar / 2) + '" y="' + (dasar - h) + '" width="' + lebar + '" height="' + h + '" rx="3" fill="' + s.c
+        + '"' + (i < v.length - 1 ? ' opacity=".62"' : '') + '><title>' + esc(label[i]) + ': ' + s.fmt(x) + (s.sat ? ' ' + s.sat : '') + '</title></rect>';
+      if (x && (kolom > 66 || i === v.length - 1)) svg += '<text x="' + Math.min(cx, W - 30) + '" y="' + (dasar - h - 6) + '" text-anchor="middle" fill="#15211f">'
+        + (j === 2 ? s.fmt(x).replace('Rp ', '') : s.fmt(x)) + '</text>';
+    });
+  });
+  var lompati = Math.ceil(56 / kolom);
+  label.forEach(function(l, i){
+    if ((label.length - 1 - i) % lompati === 0) svg += '<text x="' + Math.min(4 + kolom * i + kolom / 2, W - 24) + '" y="' + (H - 8) + '" text-anchor="middle" fill="#44524f">' + esc(l) + '</text>';
+  });
+
+  return '<div class="card eks"><div class="eks__kepala">' + angka + '</div>' + svg + '</svg></div>'
+    + peringkat('10 Item Kerugian Terbesar', 'Item', rows, function(r){ return r.item; }, 10)
+    + '<div class="grid grid--2">'
+    +   peringkat('Per Plant', 'Plant', rows, function(r){ return r.plant; }, 50)
+    +   peringkat('Per Defect', 'Defect', rows, kunciDefect, 10)
+    + '</div>';
+}
+/* Tabel peringkat: jumlah, tonase, dan nilai berdampingan. */
+function peringkat(judul, kepala, rows, kunci, maksBaris){
+  var daftar = rekapKunci(rows, kunci).sort(function(a, b){ return b.rp - a.rp || b.q - a.q; }).slice(0, maksBaris);
+  var maksQ = Math.max.apply(null, daftar.map(function(x){ return x.q; }).concat([1]));
+  return kartu(judul, '', '<div class="eks__gulir"><table class="eks__tabel tabel-ringkas"><thead><tr><th>' + kepala + '</th><th>' + sat()
+    + '</th><th>Ton</th><th>Nilai</th></tr></thead><tbody>'
+    + daftar.map(function(x){
+        return '<tr><td><span>' + esc(x.k) + '</span><i style="width:' + (x.q / maksQ * 100) + '%"></i></td><td>' + num(x.q)
+          + '</td><td>' + num(x.kg / 1000, 2) + '</td><td>' + (x.rp ? rupiahRingkas(x.rp) : '-') + '</td></tr>';
+      }).join('') + '</tbody></table></div>', '');
+}
+
 function render(){
   var rows = terpilih(), years = RAW.years || [], banyakTahun = years.length > 1;
 
@@ -1859,16 +1891,10 @@ function render(){
   var html = '<div>'
     /* ---- ringkasan ---- */
     + bagian('ringkasan', 'Ringkasan ' + (PRODUK || '') + ' (' + sat1 + ')')
-    + panelTiga(rows)
-    + blokKPI(rows, banyakTahun)
-    + '<div class="grid grid--2 grid--utama">'
-    +   kartu('Tren ' + M().nama + ' per Bulan', '',
-              grafikTrenBulanan(rows),
-              legenda([{ c:'#314745', n:M().nama + ' (' + M().unit + ')' }, { c:'#A9762A', n:'Nilai (Rp)' }]))
-    +   kartu('Jenis Defect Terbanyak', '',
-              grafikPareto(kelompokDefect(rows, M().get).slice(0, 12)),
+    + eksekutif(rows)
+    + kartu('Jenis Defect Terbanyak', '',
+              grafikPareto(kelompokDefect(rows, M().get).slice(0, 10)),
               legenda([{ c:'#8C3B34', n:M().nama }, { c:'#4F6F52', n:'Kumulatif %' }]))
-    + '</div>'
     + blokSorotan(rows, banyakTahun)
 
     /* ---- perbandingan plant ---- */
@@ -1923,59 +1949,6 @@ function render(){
 
   document.getElementById('content').innerHTML = html;
   if (DETAIL_BUKA) isiTabel();
-}
-
-/* ---- 3.6.0 Batang, tonase, dan harga dalam satu area ---- */
-var TIGA_DIM = 'plant', TIGA_URUT = 'q', TIGA_SEMUA = false;
-var TIGA_PILIHAN = {
-  plant : ['Plant',  function (r){ return r.plant; }],
-  defect: ['Defect', kunciDefect],
-  item  : ['Item',   function (r){ return r.item; }]
-};
-function panelTiga(rows){
-  var nama = sat() === 'box' ? 'Box' : 'Batang';
-  var q = total(rows, function (r){ return r.qty; });
-  var kg = total(rows, function (r){ return r.kg; });
-  var rp = total(rows, function (r){ return r.rp; });
-  var daftar = rekapKunci(rows, TIGA_PILIHAN[TIGA_DIM][1])
-    .sort(function (a, b){ return b[TIGA_URUT] - a[TIGA_URUT]; });
-  var tampil = TIGA_SEMUA ? daftar : daftar.slice(0, 5);
-
-  var h = '<section class="tiga" id="tiga" aria-label="Batang, tonase, dan harga">'
-    + '<div class="tiga__angka">'
-    +   '<div><span>' + nama + '</span><b id="tigaQty">' + num(q) + '</b></div>'
-    +   '<div><span>Tonase</span><b id="tigaTon">' + num(kg / 1000, 3) + '<small> ton</small></b></div>'
-    +   '<div class="tiga__harga"><span>Harga</span><b id="tigaRp">' + rupiah(rp) + '</b></div>'
-    + '</div>'
-    + '<div class="tiga__pilih">Rincian per ' + Object.keys(TIGA_PILIHAN).map(function (k){
-        return '<button type="button" aria-pressed="' + (k === TIGA_DIM) + '" onclick="aturTiga(\'dim\',\''
-          + k + '\')">' + TIGA_PILIHAN[k][0] + '</button>';
-      }).join('') + '</div>'
-    + '<table><thead><tr><th>' + TIGA_PILIHAN[TIGA_DIM][0] + '</th>'
-    + [['q', nama], ['kg', 'Ton'], ['rp', 'Harga']].map(function (c){
-        return '<th aria-sort="' + (TIGA_URUT === c[0] ? 'descending' : 'none') + '">'
-          + '<button type="button" onclick="aturTiga(\'urut\',\'' + c[0] + '\')">' + c[1]
-          + (TIGA_URUT === c[0] ? ' &#8595;' : '') + '</button></th>';
-      }).join('') + '</tr></thead><tbody>'
-    + tampil.map(function (t){
-        return '<tr><td>' + esc(t.k) + '</td><td>' + num(t.q) + '</td><td>' + num(t.kg / 1000, 3)
-          + '</td><td>' + rupiah(t.rp) + '</td></tr>';
-      }).join('')
-    + '</tbody></table>';
-  if (daftar.length > 5) {
-    h += '<button type="button" class="tiga__lagi" onclick="aturTiga(\'semua\')">'
-      + (TIGA_SEMUA ? 'Ringkas' : 'Lihat semua (' + daftar.length + ')') + '</button>';
-  }
-  if (TIGA_DIM === 'defect') {
-    h += '<p>Laporan dengan beberapa defect dihitung di tiap defect.</p>';
-  }
-  return h + '</section>';
-}
-function aturTiga(apa, nilai){
-  if (apa === 'dim') { TIGA_DIM = nilai; TIGA_SEMUA = false; }
-  else if (apa === 'urut') TIGA_URUT = nilai;
-  else TIGA_SEMUA = !TIGA_SEMUA;
-  document.getElementById('tiga').outerHTML = panelTiga(terpilih());
 }
 
 /* ---- 3.6.1 Potongan tampilan ---- */
@@ -2723,7 +2696,7 @@ reload(false);
   function rapikan(){
     var aktif = 0;
     for (var d in FILTER) aktif += Object.keys(FILTER[d]).length;
-    tombol.textContent = [PRODUK, PLANT === 'semua' ? 'Semua Plant' : PLANT, M().nama,
+    tombol.textContent = [PRODUK, PLANT === 'semua' ? 'Semua Plant' : PLANT,
       aktif ? aktif + ' filter' : ''].filter(Boolean).join(' · ');
 
     var isi = document.getElementById('content');
@@ -2802,6 +2775,18 @@ body:not(.satu-layar) :is(.btn,.btn--kecil,.hp-lagi,.lompat a,.dd__tombol,.chip)
 body:not(.satu-layar) .lompat a{display:inline-flex;align-items:center}
 body:not(.satu-layar) svg text{font-size:14px}
 #rinci p{font-size:15px}#rinci header div{font-size:15px}
+/* panel eksekutif */
+.eks{padding:20px}.eks svg{display:block;margin-top:14px}
+.eks__kepala{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.eks__angka{border-top:3px solid var(--c);padding-top:10px;min-width:0}
+.eks__angka>span,.eks__angka>em{display:block;font-size:15px;font-style:normal;color:#44524f}
+.eks__angka b{display:block;margin:2px 0;font-size:clamp(20px,4.2vw,36px);letter-spacing:-.02em;line-height:1.15;overflow-wrap:anywhere}
+.eks__angka b small{font-size:.5em;font-weight:600;color:#44524f}
+.eks__gulir{overflow-x:auto}.eks__tabel{width:100%;border-collapse:collapse}
+.eks__tabel th,.eks__tabel td{padding:9px 8px;border-bottom:1px solid #e7ebea;text-align:right;white-space:nowrap}
+.eks__tabel :is(th,td):first-child{text-align:left;white-space:normal;width:100%}
+.eks__tabel td i{display:block;height:4px;margin-top:4px;border-radius:2px;background:#a9762a}
+@media(max-width:560px){.eks{padding:14px}.eks__angka>span,.eks__angka>em{font-size:14px}.eks__kepala{grid-template-columns:1fr 1fr;gap:10px}.eks__angka:last-child{grid-column:1/-1}.eks__angka b{font-size:28px}}
 </style>
 <dialog id="rinci" aria-labelledby="rinciJudul"></dialog>
 <script>

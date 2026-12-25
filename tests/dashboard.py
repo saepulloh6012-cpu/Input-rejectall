@@ -62,23 +62,16 @@ with sync_playwright() as p:
         expect(pg.locator('#tigaTon')).to_have_text(ton + ' ton')
         expect(pg.locator('#tigaRp')).to_have_text(rp)
     ev("setPlant('semua')")
-    for dim in ('Defect', 'Item', 'Plant'):
-        pg.locator('.tiga__pilih button', has_text=dim).click()
-        expect(pg.locator('#tiga th').first).to_have_text(dim)
-    pg.locator('#tiga th button', has_text='Harga').click()
-    nilai = [int(t.replace('Rp', '').replace('.', '').strip()) for t in pg.locator('#tiga tbody td:nth-child(4)').all_inner_texts()]
-    assert nilai == sorted(nilai, reverse=True), 'urutan harga salah'
-
+    for judul in ('Item Kerugian', 'Per Defect'):
+        expect(pg.locator('#content')).to_contain_text(judul)
     # Tampilan HP: tidak melebar, angka utama di layar pertama, tabel bisa dibuka
     hp = b.new_page(viewport={'width': 360, 'height': 640}, has_touch=True, is_mobile=True)
     hp.on('pageerror', lambda e: errs.append(str(e)))
     hp.goto(URL)
     assert hp.evaluate('document.documentElement.scrollWidth') <= 360, 'melebar di HP'
     assert hp.locator('#tigaRp').bounding_box()['y'] < 560, 'angka utama tidak terlihat'
-    expect(hp.locator('#metricSeg')).to_be_hidden()
+    expect(hp.locator('#metricSeg')).to_have_count(0)  # tanpa pilihan satuan
     hp.click('.hp-filter')
-    hp.locator('#metricSeg button', has_text='Berat').click()
-    expect(hp.locator('.hp-filter')).to_contain_text('Berat')
     hp.locator('#fg_thn .dd__tombol').click()
     hp.locator('#fg_thn .dd__item').first.click()
     expect(hp.locator('.hp-filter')).to_contain_text('1 filter')
