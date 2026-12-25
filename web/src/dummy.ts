@@ -6,7 +6,7 @@ export const isDummy = (r: { uid: string }) => r.uid.startsWith('dummy-');
 const ITEMS = [ // nama, jenis, harga, berat kg
   ['CONTOH Pipa AW 1/2" 4M', 'Pipa Standart', 10000, 0.62], ['CONTOH Pipa AW 2" 4M', 'Pipa Standart', 63000, 3.7],
   ['CONTOH Pipa AW 3" 4M', 'Pipa Standart', 124000, 7.5], ['CONTOH Pipa D 4" 4M', 'Pipa Project', 69000, 4.4],
-  ['CONTOH Pipa AW 1 1/2 inci 4M', 'Pipa Retail', 38000, 3.16],
+  ['CONTOH Pipa AW 1 1/2 inci 4M', 'Pipa Standart', 38000, 3.16],
   ['CONTOH Pipa HDPE 63mm', 'HDPE', 88000, 5.1], ['CONTOH Fitting Elbow 2"', 'Fitting', 45000, 2.4],
   ['CONTOH Fitting Tee 1"', 'Fitting', 30000, 1.8],
 ] as const;

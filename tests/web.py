@@ -153,6 +153,8 @@ with sync_playwright() as p:
         else:
             pg.keyboard.press('Escape')
         return isi_opsi
+    jenis = pilih('jenis')
+    assert 'Pipa Standart' in jenis and 'Pipa Retail' not in jenis, jenis
     pilih('jenis', 'Pipa Project')
     assert {'HDPE', 'Kelox', 'Pipa PPR', 'SAFE', 'JACKING'} <= set(pilih('sub'))
     pilih('sub', 'Kelox')

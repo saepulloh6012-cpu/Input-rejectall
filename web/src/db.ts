@@ -1,5 +1,5 @@
 import { openDB, type DBSchema } from 'idb';
-import { defaultMaster, newUid, normalizeMaster, type Master, type Rec, type Status } from './domain';
+import { defaultMaster, namaJenis, newUid, normalizeMaster, type Master, type Rec, type Status } from './domain';
 
 export type Op =
   | { t: 'create'; by: string; uid: string }
@@ -85,8 +85,8 @@ export async function restore(text: string) {
   return write(src);
 }
 
-export const getMaster = async () => (await (await db).get('kv', 'master')) as Master;
+export const getMaster = async () => normalizeMaster((await (await db).get('kv', 'master')) as Master);
 export const putKv = async (k: string, v: unknown) => { await (await db).put('kv', v, k); };
 export const getKv = async <T>(k: string) => (await (await db).get('kv', k)) as T | undefined;
-export const allRecords = async () => (await (await db).getAll('records')).sort((a, b) => b.id - a.id);
+export const allRecords = async () => (await (await db).getAll('records')).map(r => ({ ...r, jenis: namaJenis(r.jenis) })).sort((a, b) => b.id - a.id);
 export const getPhoto = async (uid: string) => (await db).get('photos', uid);

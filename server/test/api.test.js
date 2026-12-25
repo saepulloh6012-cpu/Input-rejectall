@@ -192,15 +192,15 @@ test('view rekap_temuan sama dengan kolom sheet', async () => {
   try {
     await c.query('BEGIN');
     await c.query(`INSERT INTO records VALUES ('abcd1234-ef', 'Plant Cibitung', 'x', 'Menunggu SPV', 0, $1)`,
-      [{ tgl: '2026-12-23', jenis: 'Pipa Retail', qty: '2', tonase: '0,00632', harga: '10.000', total: '20.000' }]);
-    const q = await c.query(`SELECT * FROM rekap_temuan WHERE "ID_Temuan" = 'Pipa Retail-abcd1234'`);
+      [{ tgl: '2026-12-23', jenis: 'Pipa Standart', qty: '2', tonase: '0,00632', harga: '10.000', total: '20.000' }]);
+    const q = await c.query(`SELECT * FROM rekap_temuan WHERE "ID_Temuan" = 'Pipa Standart-abcd1234'`);
     assert.deepEqual(q.fields.map(f => f.name), sheet);
     const r = q.rows[0];
     assert.deepEqual([r.Week, r['Tanggal temuan'], r.Uom, +r.Berat, +r['Total Berat'], +r['Total Harga']], ['Minggu Keempat (Week 4)', '12/23/2026', 'BTG', 3.16, 6.32, 20000]);
     // week Senin-Sabtu: 1 November 2026 hari Minggu, Senin 2 November tetap Week 1
     for (const [tgl, n] of [['2026-11-01', 1], ['2026-11-02', 1], ['2026-11-07', 1], ['2026-11-09', 2]]) {
       await c.query(`UPDATE records SET data = jsonb_set(data, '{tgl}', to_jsonb($1::text)) WHERE uid = 'abcd1234-ef'`, [tgl]);
-      assert.match((await c.query(`SELECT "Week" FROM rekap_temuan WHERE "ID_Temuan" = 'Pipa Retail-abcd1234'`)).rows[0].Week, new RegExp(`Week ${n}`), tgl);
+      assert.match((await c.query(`SELECT "Week" FROM rekap_temuan WHERE "ID_Temuan" = 'Pipa Standart-abcd1234'`)).rows[0].Week, new RegExp(`Week ${n}`), tgl);
     }
   } finally {
     await c.query('ROLLBACK');

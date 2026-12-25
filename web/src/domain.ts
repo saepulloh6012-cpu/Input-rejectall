@@ -2,7 +2,7 @@ import katalog from './katalog.json';
 // Aturan bisnis, disalin dari form-reject_versi_4.html. Format data sengaja sama.
 export const P = ['Plant Cibitung', 'Plant Lemah Abang', 'Plant Ngoro']; // bawaan; Admin bisa menambah di Setting
 export const plantList = (m: { plant: object }) => Object.keys(m.plant);
-export const J = ['Pipa Retail', 'Pipa Standart', 'Pipa Project', 'Fitting', 'Fitting PPR', 'HDPE', 'Pipa PPR', 'SAFE', 'Kelox', 'PPSU', 'JACKING', 'Lite', 'Lok', 'Explas'];
+export const J = ['Pipa Standart', 'Pipa Project', 'Fitting', 'Fitting PPR', 'HDPE', 'Pipa PPR', 'SAFE', 'Kelox', 'PPSU', 'JACKING', 'Lite', 'Lok', 'Explas'];
 export const ROLES = ['PIC', 'SPV', 'SPV QA', 'Admin', 'Manager'] as const;
 export const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak', 'Dihapus'] as const;
 export const K = ['tgl', 'asal', 'plant', 'pic', 'jenis', 'scan', 'boxid', 'artikel', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna', 'asalplant', 'nosj', 'tglkirim', 'tglsampai'] as const;
@@ -34,7 +34,6 @@ const pipa = (x: string[]) => /PIP[AE]/i.test(x[1]); // Kelox berisi pipa dan fi
 const sheet = (kategori?: string) => (x: string[]) => x[5] === kategori;
 const satu = (jenis: string, label = jenis, cocok?: Sub['cocok']): Sub => ({ label, jenis, cocok });
 export const KELOMPOK: Record<string, Sub[]> = {
-  'Pipa Retail': [satu('Pipa Retail')],
   'Pipa Standart': [satu('Pipa Standart')],
   'Pipa Project': [satu('HDPE'), satu('Kelox', 'Kelox', pipa), satu('Pipa PPR'), satu('SAFE'), satu('JACKING'), satu('Pipa Project', 'Pipa Project lain')],
   Fitting: [
@@ -149,6 +148,8 @@ export function defaultMaster(): Master {
     defect: 'Produksi|Basah\nProduksi|CONTOH Retak\nWarehouse|CONTOH Pecah\nWarehouse|CONTOH Penyok',
   };
 }
+/** Pipa Retail tidak ada: itu Pipa Standart. */
+export const namaJenis = (j: string) => (j === 'Pipa Retail' ? 'Pipa Standart' : j);
 /** Melengkapi master lama dengan nilai yang ditambahkan versi-versi sebelumnya. */
 export function normalizeMaster(input: Master): Master {
   const m: Master = structuredClone(input);
@@ -165,7 +166,8 @@ export function normalizeMaster(input: Master): Master {
     const d = m.plant[p];
     const i = P.indexOf(p);
     d.rak ??= i === 0 || i === 1 ? ['A-01', 'A-02', 'B-01'].map(x => `CONTOH Rak ${i ? 'LA' : 'CBT'} ${x}`).join('\n') : '';
-    d.jenis ??= [...J];
+    d.jenis = [...new Set((d.jenis ?? J).map(namaJenis))];
+    d.item = d.item.replace(/^\s*Pipa Retail\s*\|/gm, 'Pipa Standart|');
   });
   m.defect = m.defect.replace(/CONTOH Gudang/g, 'Warehouse');
   if (!m.antar) {
@@ -174,6 +176,7 @@ export function normalizeMaster(input: Master): Master {
   }
   m.kategori ??= 'Handling Muat\nHandling Antar Site\nHandling Produksi\nHandling Susun\nHandling Storage\nReturn Agen';
   m.users ??= [`Nama PIC Cbt|PIC|${P[0]}`, `Nama PIC LA|PIC|${P[1]}`, `SPV Cibitung|SPV|${P[0]}`, `SPV Lemah Abang|SPV|${P[1]}`, `Admin|Admin|${P[0]}`, `Manager|Manager|${P[0]}`].join('\n');
+  m.kategori = [...new Set(m.kategori.replace(/\|\s*Pipa Retail\s*$/gm, '|Pipa Standart').split('\n'))].join('\n');
   if (!m.qa) { // sekali saja: akun SPV QA untuk master lama
     m.qa = 1;
     if (!users(m).some(u => u.peran === 'SPV QA')) m.users += `\nSPV QA|SPV QA|${P[0]}`;

@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-25: Pipa Retail digabung ke Pipa Standart (master, katalog, dan temuan lama).
+
 - 2026-12-25: Jenis item jadi kelompok (Pipa Retail, Pipa Standart, Pipa Project, Fitting) dengan Sub kategori (HDPE, Kelox, PPSU, dst.). Nilai tersimpan tetap sama. Pipa Kelox memakai defect pipa.
 
 - 2026-12-25: Halaman Setting dirapikan: tab ringkas berjumlah, baris sejajar, tombol hapus ikon, cari di daftar panjang, tombol Simpan menempel hanya saat ada perubahan.
