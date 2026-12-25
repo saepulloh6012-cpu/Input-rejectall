@@ -38,7 +38,7 @@ def isi(pg):
         jawab(pg, 'sub')
     jawab(pg, 'item')
     jawab(pg, 'defect')
-    jawab(pg, 'kategori')
+    expect(pg.locator('#v-kategori')).to_have_count(0)  # Produksi: kategori otomatis
     jawab(pg, 'warna')
 
 

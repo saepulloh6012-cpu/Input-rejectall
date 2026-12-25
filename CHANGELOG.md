@@ -1,5 +1,6 @@
 # Changelog
 
+- Input: kategori defect otomatis untuk asal reject Produksi dan Antar Site.
 - Input: foto bukti bisa dari kamera atau galeri.
 - Input: isian muncul sesuai pilihan (seperti Show_If AppSheet).
 - Input: kembali ke satu form gaya AppSheet; semua isian terlihat, daftar panjang dibuka sebagai layar pilih.

@@ -95,6 +95,7 @@ export const defs = (m: Master) => lines(m.defect).map(cols).filter(x => x[0] &&
 export const asalList = (m: Master) => [...new Set([...defs(m).map(x => x[0]), 'Antar Site'])];
 export const kategoriList = (m: Master, asal: string, jenis: string) =>
   asal === 'Antar Site' ? ['Antar Site']
+    : asal === 'Produksi' ? [lines(m.kategori).map(l => cols(l)[0]).find(k => /produksi/i.test(k)) || 'Produksi'] // otomatis
     : [...new Set(lines(m.kategori).map(cols).filter(a => a[0] && (!a[1] || a[1] === 'Semua' || a[1] === jenis)).map(a => a[0]))];
 export const users = (m: Master): User[] => lines(m.users).map(l => { const [nama, peran, plant] = cols(l); return { nama, peran: peran as Role, plant }; }).filter(u => u.nama);
 

@@ -21,7 +21,7 @@ function derive(m: Master, user: User, f: Form): Form {
   n.pic = keep(n.pic, pics) || only(pics);
   n.item = keep(n.item, itemList(m, n.plant, n.jenis, n.artikel).map(x => x[1]));
   const kat = kategoriList(m, n.asal, n.jenis);
-  n.kategori = n.asal === 'Antar Site' ? kat[0] : keep(n.kategori, kat);
+  n.kategori = n.asal === 'Antar Site' || n.asal === 'Produksi' ? kat[0] : keep(n.kategori, kat);
   const boleh = defectUntuk(m, n.asal, n.jenis, n.item);
   n.defect = n.defect.filter(d => boleh.includes(d));
   n.warna = keep(n.warna, lines(cfg?.warna));
@@ -215,7 +215,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
         </>}
         {!!f.item && <>
         {isian('defect')}
-        {!ant && isian('kategori')}
+        {!ant && f.asal !== 'Produksi' && isian('kategori')}
         <div className="baris" data-s="qty">
           <label htmlFor="qty" className="lb req">Qty reject{f.jenis ? ` (${uom(f.jenis)})` : ''}</label>
           <div id="v-qty">
