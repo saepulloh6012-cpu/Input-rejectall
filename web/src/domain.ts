@@ -4,7 +4,7 @@ export const P = ['Plant Cibitung', 'Plant Lemah Abang', 'Plant Ngoro']; // bawa
 export const plantList = (m: { plant: object }) => Object.keys(m.plant);
 export const J = ['Pipa Retail', 'Pipa Standart', 'Pipa Project', 'Fitting', 'Fitting PPR', 'HDPE', 'Pipa PPR', 'SAFE', 'Kelox', 'PPSU', 'JACKING', 'Lite', 'Lok', 'Explas'];
 export const ROLES = ['PIC', 'SPV', 'SPV QA', 'Admin', 'Manager'] as const;
-export const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak'] as const;
+export const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak', 'Dihapus'] as const;
 export const K = ['tgl', 'asal', 'plant', 'pic', 'jenis', 'scan', 'boxid', 'artikel', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna', 'asalplant', 'nosj', 'tglkirim', 'tglsampai'] as const;
 
 export type Role = (typeof ROLES)[number];

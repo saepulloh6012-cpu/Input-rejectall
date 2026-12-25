@@ -127,10 +127,14 @@ with sync_playwright() as p:
         ctx, pg = buka()
     masuk(pg, 'SPV Cibitung')
     expect(pg.locator('.card[data-s]')).to_have_count(3)
-    pg.locator('.card .act .ok').first.click()
-    expect(pg.locator('.card[data-s="Menunggu Admin"]')).to_have_count(1)
-    pg.locator('.card[data-s="Menunggu SPV"] .act .del').first.click()
-    expect(pg.locator('input[aria-invalid=true]')).to_have_count(1)
+    # SPV tidak memvalidasi; SPV mengedit dan menghapus
+    expect(pg.locator('.card .act')).to_have_count(0)
+    pg.locator('.card[data-s="Menunggu SPV"] .aksi').get_by_role('button', name='Edit').click()
+    pg.locator('dialog.edit').get_by_role('button', name='Simpan perubahan').click()
+    expect(pg.locator('.card[data-s="Menunggu Admin"]')).to_have_count(3)
+    pg.locator('.card .aksi').first.get_by_role('button', name='Hapus').click()
+    pg.locator('.card .aksi').first.get_by_role('button', name='Batal').click()
+    expect(pg.locator('.card[data-s]')).to_have_count(3)
     pg.fill('#q', 'item lama')
     expect(pg.locator('.card[data-s]')).to_have_count(1)
     pg.fill('#q', '')
@@ -139,7 +143,7 @@ with sync_playwright() as p:
 
     # Admin: validasi, master, baris kosong tidak tersimpan, dashboard
     masuk(pg, 'Admin', 'rahasia-admin')
-    expect(pg.locator('.card[data-s="Menunggu Admin"]')).to_have_count(1)
+    expect(pg.locator('.card[data-s="Menunggu Admin"]')).to_have_count(3)
     pg.locator('.card .act .ok').first.click()
     expect(pg.locator('.card[data-s="Tervalidasi"]')).to_have_count(1)
     tab(pg, 'Setting')

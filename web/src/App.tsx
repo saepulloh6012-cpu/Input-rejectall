@@ -45,7 +45,7 @@ export default function App() {
   const boleh = BOLEH[user.peran] || [1];
   const aktif = tab !== null && boleh.includes(tab) ? tab : boleh[0];
   const go = (i: number) => { setTab(i); scrollTo(0, 0); };
-  const terlihat = records.filter(r => (user.peran === 'PIC' ? r.oleh === user.nama : user.peran === 'SPV' ? r.plant === user.plant : user.peran === 'SPV QA' ? r.asal === 'Produksi' : true));
+  const terlihat = records.filter(r => r.status !== 'Dihapus' && (user.peran === 'PIC' ? r.oleh === user.nama : user.peran === 'SPV' ? r.plant === user.plant : user.peran === 'SPV QA' ? r.asal === 'Produksi' : true));
   const changed = () => { qc.invalidateQueries({ predicate: q => q.queryKey[0] !== 'sync' }); if (ONLINE_MODE) status.refetch(); };
   const pending = status.data?.length ?? 0;
   const ditolak = status.data?.find(Boolean);

@@ -125,7 +125,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
     if (sisa.length) { setBad(sisa.map(w => w[0])); setMsg('Lengkapi: ' + sisa.map(w => w[1]).join(', ')); return jumpTo(sisa[0][0]); }
     if (saving.current) return; // ketuk ganda tidak membuat data dobel
     saving.current = true;
-    const rec: LocalRec = { ...f, defect: f.defect.join(', '), uid: newUid(), id: Date.now(), oleh: user.nama, status: 'Menunggu SPV', hasFoto: !!foto };
+    const rec: LocalRec = { ...f, defect: f.defect.join(', '), uid: newUid(), id: Date.now(), oleh: user.nama, status: 'Menunggu Admin', hasFoto: !!foto };
     try {
       const tx = (await db).transaction(['records', 'photos'], 'readwrite');
       tx.objectStore('records').put(rec);

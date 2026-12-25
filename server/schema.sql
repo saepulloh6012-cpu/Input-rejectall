@@ -4,10 +4,13 @@ CREATE TABLE IF NOT EXISTS records (
   uid text PRIMARY KEY,
   plant text NOT NULL,
   oleh text NOT NULL,
-  status text NOT NULL CHECK (status IN ('Menunggu SPV','Menunggu Admin','Tervalidasi','Ditolak')),
+  status text NOT NULL CHECK (status IN ('Menunggu SPV','Menunggu Admin','Tervalidasi','Ditolak','Dihapus')),
   rev bigint NOT NULL,
   data jsonb NOT NULL
 );
+-- database yang sudah ada: perbarui daftar status
+ALTER TABLE records DROP CONSTRAINT IF EXISTS records_status_check;
+ALTER TABLE records ADD CONSTRAINT records_status_check CHECK (status IN ('Menunggu SPV','Menunggu Admin','Tervalidasi','Ditolak','Dihapus'));
 CREATE INDEX IF NOT EXISTS records_rev ON records (rev);
 CREATE INDEX IF NOT EXISTS records_plant_rev ON records (plant, rev);
 CREATE INDEX IF NOT EXISTS records_oleh_rev ON records (oleh, rev);
@@ -28,6 +31,7 @@ WITH r AS (
     CASE WHEN data->>'total' ~ '^[0-9.]{1,18}$' THEN NULLIF(replace(data->>'total', '.', ''), '')::numeric END AS total,
     EXISTS (SELECT 1 FROM photos p WHERE p.uid = records.uid) AS foto
   FROM records
+  WHERE status <> 'Dihapus'
 )
 SELECT
   CASE WHEN data->>'id' ~ '^\d{12,14}$' THEN to_char(to_timestamp((data->>'id')::bigint / 1000.0) AT TIME ZONE 'Asia/Jakarta', 'MM/DD/YYYY') END AS "Timestamp",

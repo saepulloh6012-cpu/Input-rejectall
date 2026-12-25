@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-25: SPV tidak lagi memvalidasi; SPV dan Admin bisa Edit dan Hapus (hapus hanya menandai). Temuan baru langsung Menunggu Admin.
+
 - 2026-12-25: Peran SPV QA: memantau reject asal Produksi (lokasi, defect, no. tumpak, coretan), hanya baca.
 
 - 2026-12-24: Data dan Dashboard lebih mudah dibaca: huruf lebih besar, kontras lebih tegas, tombol lebih besar.

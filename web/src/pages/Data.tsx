@@ -1,3 +1,4 @@
+import Aksi from './Aksi';
 import { Fragment, memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { db, getPhoto, restore, type LocalRec } from '../db';
 import { barisSheet, fmt, isBox, num, SHEET, STATUS, toCsv, uom, type Status, type User } from '../domain';
@@ -78,7 +79,7 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
       )}
       <div id="list">
         <div className="chips">
-          {['Semua', ...STATUS].map(n => <button key={n} className={n === filter ? 'on' : ''} onClick={() => { setFilter(n); setHal(0); }}>{n} ({fmt(n === 'Semua' ? dasar.length : jumlah[n] || 0)})</button>)}
+          {['Semua', ...STATUS.filter(s => s !== 'Dihapus' && (s !== 'Menunggu SPV' || jumlah[s]))].map(n => <button key={n} className={n === filter ? 'on' : ''} onClick={() => { setFilter(n); setHal(0); }}>{n} ({fmt(n === 'Semua' ? dasar.length : jumlah[n] || 0)})</button>)}
         </div>
         {bisaTabel && (
           <div className="mode" role="group" aria-label="Tampilan">
@@ -86,7 +87,7 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
           </div>
         )}
         {bisaTabel && tabel
-          ? <Tabel rows={tampil} semua={list} awal={p * ukuran} urut={urut} onUrut={urutkan} kolom={kolom} onKolom={k => { setKolom(k); setHal(0); }} />
+          ? <Tabel user={user} onChanged={onChanged} rows={tampil} semua={list} awal={p * ukuran} urut={urut} onUrut={urutkan} kolom={kolom} onKolom={k => { setKolom(k); setHal(0); }} />
           : tampil.map((r, i) => (
             <Fragment key={r.uid}>
               {urut.k === 'tgl' && r.tgl !== tampil[i - 1]?.tgl && <h3 className="tgl">{tanggal(r.tgl)}</h3>}
@@ -151,8 +152,8 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
 
 const BISA_URUT: Record<string, keyof LocalRec> = { 'Lokasi temuan': 'plant', 'Asal Plant': 'asalplant', 'Tanggal temuan': 'tgl', 'Nama yang menemukan': 'pic', 'Jenis item': 'jenis', 'Nama Item': 'item', 'Total Berat': 'tonase', 'Asal reject': 'asal', 'Jenis defect': 'defect', 'category defect': 'kategori', 'Jumlah Pipa Reject': 'qty', 'Total Harga': 'total' };
 const tanggal = (t: string) => (t ? new Date(t + 'T00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Tanpa tanggal');
-type PropTabel = { rows: LocalRec[]; semua: LocalRec[]; awal: number; urut: Urut; onUrut: (k: keyof LocalRec) => void; kolom: Record<number, string>; onKolom: (k: Record<number, string>) => void };
-function Tabel({ rows, semua, awal, urut, onUrut, kolom, onKolom }: PropTabel) {
+type PropTabel = { user: User; onChanged: () => void; rows: LocalRec[]; semua: LocalRec[]; awal: number; urut: Urut; onUrut: (k: keyof LocalRec) => void; kolom: Record<number, string>; onKolom: (k: Record<number, string>) => void };
+function Tabel({ user, onChanged, rows, semua, awal, urut, onUrut, kolom, onKolom }: PropTabel) {
   const [penuh, setPenuh] = useState(false);
   const [dipilih, setDipilih] = useState('');
   useEffect(() => {
@@ -174,7 +175,7 @@ function Tabel({ rows, semua, awal, urut, onUrut, kolom, onKolom }: PropTabel) {
       <div className="tbl" tabIndex={0} role="region" aria-label="Tabel temuan">
         <table>
           <thead>
-            <tr><th>No</th>{judul.map(l => {
+            <tr><th>No</th><th>Aksi</th>{judul.map(l => {
               const k = l === 'Status' ? 'status' : BISA_URUT[l];
               const aktif = !!k && urut.k === k;
               return (
@@ -183,7 +184,7 @@ function Tabel({ rows, semua, awal, urut, onUrut, kolom, onKolom }: PropTabel) {
                 </th>
               );
             })}</tr>
-            <tr className="cari"><th />{judul.map((l, i) => (
+            <tr className="cari"><th /><th />{judul.map((l, i) => (
               <th key={l} className={kelas(l)}><input aria-label={'Filter ' + l} placeholder="Filter" value={kolom[i] || ''} onChange={e => onKolom({ ...kolom, [i]: e.target.value })} /></th>
             ))}</tr>
           </thead>
@@ -191,12 +192,13 @@ function Tabel({ rows, semua, awal, urut, onUrut, kolom, onKolom }: PropTabel) {
             {rows.map((r, n) => (
               <tr key={r.uid} className={dipilih === r.uid ? 'dipilih' : undefined} onClick={() => setDipilih(r.uid)}>
                 <th scope="row">{awal + n + 1}</th>
+                <td><Aksi r={r} user={user} onChanged={onChanged} /></td>
                 {barisSheet(r).map((v, i) => <td key={i} className={kelas(judul[i])}>{v}</td>)}
                 <td><span className={'badge s' + r.status.replace(/ /g, '')}>{r.status}</span></td>
               </tr>
             ))}
           </tbody>
-          <tfoot><tr><th>Σ</th>{judul.map(l => <td key={l} className={kelas(l)}>{l in jumlah ? fmt(jumlah[l]) : ''}</td>)}</tr></tfoot>
+          <tfoot><tr><th>Σ</th><td />{judul.map(l => <td key={l} className={kelas(l)}>{l in jumlah ? fmt(jumlah[l]) : ''}</td>)}</tr></tfoot>
         </table>
       </div>
     </div>
@@ -231,7 +233,7 @@ const Card = memo(function Card({ r, user, onChanged }: { r: LocalRec; user: Use
   const [alasan, setAlasan] = useState('');
   const [wajib, setWajib] = useState(false);
   const busy = useRef(false);
-  const bisa = (user.peran === 'SPV' && r.status === 'Menunggu SPV') || (user.peran === 'Admin' && r.status === 'Menunggu Admin');
+  const bisa = user.peran === 'Admin' && (r.status === 'Menunggu Admin' || r.status === 'Menunggu SPV');
   async function ubah(status: Status, why = '') {
     if (busy.current) return;
     busy.current = true;
@@ -265,9 +267,10 @@ const Card = memo(function Card({ r, user, onChanged }: { r: LocalRec; user: Use
         <input className={wajib ? 'why-req' : ''} aria-label="Alasan ditolak" aria-invalid={wajib} placeholder={wajib ? 'Tulis alasan dulu untuk menolak' : 'Alasan jika ditolak'} value={alasan} onChange={e => setAlasan(e.target.value)} />
         <div className="act">
           <button className="del" onClick={() => (alasan.trim() ? ubah('Ditolak', alasan.trim()) : setWajib(true))}>Tolak</button>
-          <button className="ok" onClick={() => ubah(user.peran === 'SPV' ? 'Menunggu Admin' : 'Tervalidasi')}>Validasi</button>
+          <button className="ok" onClick={() => ubah('Tervalidasi')}>Validasi</button>
         </div>
       </>}
+      {(user.peran === 'SPV' || user.peran === 'Admin') && <Aksi r={r} user={user} onChanged={onChanged} />}
     </div>
   );
 });

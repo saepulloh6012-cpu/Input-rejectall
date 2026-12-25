@@ -34,7 +34,7 @@ test('API: hak akses, alur validasi, sinkron, foto', async t => {
   let got = (await call(budi, 'GET', '/records?since=0')).body;
   assert.equal(got.rows.length, 1);
   // server tidak percaya plant, pic, status dari klien
-  assert.deepEqual([got.rows[0].plant, got.rows[0].pic, got.rows[0].status], ['Plant Cibitung', 'Budi', 'Menunggu SPV']);
+  assert.deepEqual([got.rows[0].plant, got.rows[0].pic, got.rows[0].status], ['Plant Cibitung', 'Budi', 'Menunggu Admin']);
   assert.equal((await call(sari, 'GET', '/records?since=0')).body.rows.length, 0);
   assert.equal((await call(budi, 'GET', `/records?since=${got.rev}`)).body.rows.length, 0);
 
@@ -48,14 +48,22 @@ test('API: hak akses, alur validasi, sinkron, foto', async t => {
   assert.equal(got.rows[0].hasFoto, true);
 
   const st = `/records/${rec.uid}/status`;
-  assert.equal((await call(spvL, 'POST', st, { status: 'Menunggu Admin' })).status, 403);
-  assert.equal((await call(budi, 'POST', st, { status: 'Menunggu Admin' })).status, 403);
-  assert.equal((await call(spvC, 'POST', st, { status: 'Tervalidasi' })).status, 400);
-  assert.equal((await call(admin, 'POST', st, { status: 'Tervalidasi' })).status, 409);
-  assert.equal((await call(spvC, 'POST', st, { status: 'Menunggu Admin' })).status, 200);
+  const ubah = `/records/${rec.uid}`;
+  assert.equal((await call(spvL, 'PUT', ubah, { qty: '9' })).status, 403);
+  assert.equal((await call(budi, 'PUT', ubah, { qty: '9' })).status, 403);
+  assert.equal((await call(spvC, 'PUT', ubah, { qty: '5', plant: 'Plant Lemah Abang' })).status, 200);
+  const sesudah = (await call(spvC, 'GET', '/records')).body.rows[0];
+  assert.deepEqual([sesudah.qty, sesudah.plant, sesudah.status], ['5', 'Plant Cibitung', 'Menunggu Admin']);
+  assert.equal((await call(spvC, 'POST', st, { status: 'Tervalidasi' })).status, 403);
+  assert.equal((await call(spvL, 'POST', st, { status: 'Dihapus' })).status, 403);
+  assert.equal((await call(budi, 'POST', st, { status: 'Dihapus' })).status, 403);
   assert.equal((await call(admin, 'POST', st, { status: 'Ditolak', alasan: ' ' })).status, 400);
   assert.equal((await call(admin, 'POST', st, { status: 'Tervalidasi' })).status, 200);
   assert.equal((await call(budi, 'GET', `/records?since=${got.rev}`)).body.rows[0].status, 'Tervalidasi');
+
+  assert.equal((await call(spvC, 'POST', st, { status: 'Dihapus' })).status, 200);
+  assert.equal((await call(admin, 'PUT', ubah, { qty: '1' })).status, 409);
+  assert.equal((await call(budi, 'GET', `/records?since=${got.rev}`)).body.rows[0].status, 'Dihapus');
 
   // SPV QA hanya melihat asal Produksi dan tidak bisa memvalidasi
   const m2 = (await call(admin, 'GET', '/master')).body;

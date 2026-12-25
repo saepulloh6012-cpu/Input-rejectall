@@ -5,6 +5,7 @@ export type Op =
   | { t: 'create'; by: string; uid: string }
   | { t: 'photo'; by: string; uid: string }
   | { t: 'status'; by: string; uid: string; status: Status; alasan: string }
+  | { t: 'edit'; by: string; uid: string }
   | { t: 'master'; by: string };
 export type LocalRec = Rec & { remote?: boolean }; // remote = sudah ada di server
 interface Schema extends DBSchema {

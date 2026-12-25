@@ -321,3 +321,14 @@ nav button{font-size:14px;min-height:56px}
   .qatabel th{position:sticky;top:64px;background:#e9eeec}.qatabel td:nth-child(-n+4){font-weight:600}
   main:has(#qa){max-width:none}#qa .saring input{width:360px}
 }
+/* ===== Edit dan hapus ===== */
+.aksi{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.aksi>button{flex:1;min-height:48px;font-size:15px;font-weight:600}
+.aksi .hapus{color:#a32420;border-color:#e3b9b7}.aksi .hapus.ya{background:#a32420;color:#fff}
+.lembar .aksi{margin:0;flex-wrap:nowrap;gap:6px}.lembar .aksi>button{min-height:34px;padding:2px 12px;font-size:14px}
+dialog.edit{width:min(520px,100%);max-height:90dvh;overflow:auto;padding:18px;white-space:normal;text-align:left;font-weight:400}
+dialog.edit>label{display:block;margin-top:12px}dialog.edit>label>:is(input,select){display:block;width:100%;margin-top:4px;min-height:48px}
+dialog.edit fieldset{margin:12px 0 0;border:1px solid var(--line);border-radius:12px;max-height:220px;overflow:auto}
+dialog.edit fieldset label{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:500}
+dialog.edit fieldset input{width:22px;height:22px;flex:none}
+dialog.edit .act{display:flex;gap:10px;margin-top:16px}dialog.edit .act button{flex:1;min-height:52px}

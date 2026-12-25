@@ -27,7 +27,7 @@ export function buatDummy(jumlah = 150, kini = new Date()): LocalRec[] {
     const p = acak(5) < 3 ? 0 : 1; // Cibitung sedikit lebih banyak
     const pic = ['Nama PIC Cbt', 'Nama PIC LA'][p];
     const qty = 1 + acak(12);
-    const status: Status = pilih(['Tervalidasi', 'Tervalidasi', 'Tervalidasi', 'Tervalidasi', 'Menunggu Admin', 'Menunggu SPV', 'Ditolak'] as const);
+    const status: Status = pilih(['Tervalidasi', 'Tervalidasi', 'Tervalidasi', 'Tervalidasi', 'Menunggu Admin', 'Menunggu Admin', 'Ditolak'] as const);
     const antar = asal === 'Antar Site';
     return {
       uid: `dummy-${i}`, id: +d + i, oleh: pic, pic, status, alasan: status === 'Ditolak' ? 'Contoh: foto kurang jelas' : '',

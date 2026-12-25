@@ -10,7 +10,7 @@ const scrypt = promisify(scryptCb);
 const PAGE = 500;
 const TTL = 60 * 60 * 24 * 7;
 const FIELDS = ['tgl', 'asal', 'plant', 'pic', 'jenis', 'scan', 'boxid', 'artikel', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna', 'asalplant', 'nosj', 'tglkirim', 'tglsampai'];
-const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak'];
+const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak', 'Dihapus'];
 
 class Fail extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const need = (ok, status, msg) => { if (!ok) throw new Fail(status, msg); };
@@ -161,7 +161,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       const u = await auth(req);
       need(u.peran === 'PIC', 403, 'Hanya PIC yang menginput temuan');
       const rec = await json(req);
-      await insert({ ...rec, pic: u.nama }, { plant: u.plant, oleh: u.nama, status: 'Menunggu SPV', log: [], alasan: '' });
+      await insert({ ...rec, pic: u.nama }, { plant: u.plant, oleh: u.nama, status: 'Menunggu Admin', log: [], alasan: '' });
       return {};
     }],
     ['POST', /^\/import$/, async req => {
@@ -174,17 +174,36 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     ['POST', /^\/records\/([^/]+)\/status$/, async (req, [, uid]) => {
       const u = await auth(req);
       const { status, alasan } = await json(req, 2000);
-      const from = u.peran === 'SPV' ? 'Menunggu SPV' : u.peran === 'Admin' ? 'Menunggu Admin' : null;
-      need(from, 403, 'Peran ini tidak bisa memvalidasi');
-      need(status === 'Ditolak' || status === (u.peran === 'SPV' ? 'Menunggu Admin' : 'Tervalidasi'), 400, 'Status tidak valid');
+      const hapus = status === 'Dihapus';
+      need(u.peran === 'Admin' || (u.peran === 'SPV' && hapus), 403, 'Peran ini tidak bisa memvalidasi');
+      need(hapus || status === 'Ditolak' || status === 'Tervalidasi', 400, 'Status tidak valid');
       need(status !== 'Ditolak' || String(alasan || '').trim(), 400, 'Alasan wajib diisi');
       await write(async (c, rev) => {
         const r = (await c.query('SELECT plant, oleh, status, data FROM records WHERE uid=$1 FOR UPDATE', [uid])).rows[0];
         need(r && visible(u, r), 403, 'Temuan tidak ditemukan');
         if (r.status === status) return; // kiriman ulang setelah koneksi putus
-        need(r.status === from, 409, `Temuan sudah berstatus ${r.status}`);
+        need(hapus || r.status === 'Menunggu Admin' || r.status === 'Menunggu SPV', 409, `Temuan sudah berstatus ${r.status}`);
         const log = [...(r.data.log || []), `${u.nama}: ${status} (${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })})`];
         await c.query('UPDATE records SET status=$2, rev=$3, data=$4 WHERE uid=$1', [uid, status, rev, { ...r.data, log, alasan: text(alasan, 500) }]);
+      });
+      return {};
+    }],
+    ['PUT', /^\/records\/([^/]+)$/, async (req, [, uid]) => {
+      const u = await auth(req);
+      need(u.peran === 'SPV' || u.peran === 'Admin', 403, 'Peran ini tidak bisa mengedit');
+      const rec = await json(req);
+      await write(async (c, rev) => {
+        const r = (await c.query('SELECT plant, oleh, status, data FROM records WHERE uid=$1 FOR UPDATE', [uid])).rows[0];
+        need(r && visible(u, r), 403, 'Temuan tidak ditemukan');
+        need(r.status !== 'Dihapus', 409, 'Temuan sudah dihapus');
+        const data = { ...r.data };
+        // plant, asal, jenis, dan pembuat tidak bisa diubah
+        for (const k of ['tgl', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna']) if (k in rec) data[k] = text(rec[k]);
+        for (const k of ['tgl', 'item', 'defect', 'kategori', 'qty']) need(data[k], 400, `Isian ${k} kosong`);
+        data.log = [...(r.data.log || []), `${u.nama}: Diedit (${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })})`];
+        const status = u.peran === 'SPV' ? 'Menunggu Admin' : r.status;
+        if (u.peran === 'SPV') data.alasan = '';
+        await c.query('UPDATE records SET status=$2, rev=$3, data=$4 WHERE uid=$1', [uid, status, rev, data]);
       });
       return {};
     }],

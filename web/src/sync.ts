@@ -51,6 +51,8 @@ async function send(op: Op) {
   } else if (op.t === 'photo') {
     const foto = await d.get('photos', op.uid);
     if (foto) await api(`/records/${op.uid}/photo`, { method: 'PUT', body: foto, headers: { 'Content-Type': foto.type } });
+  } else if (op.t === 'edit' && rec) {
+    await api(`/records/${op.uid}`, { method: 'PUT', body: JSON.stringify(rec) });
   } else if (op.t === 'status') {
     await api(`/records/${op.uid}/status`, { method: 'POST', body: JSON.stringify({ status: op.status, alasan: op.alasan }) });
   }
@@ -69,10 +71,10 @@ async function push(me: string) {
       await d.delete('outbox', key);
     } catch (e) {
       if (!(e instanceof HttpError) || e.status >= 500 || e.status === 401 || e.status === 429) throw e;
-      if ((op.t === 'status' || op.t === 'master') && (e.status === 409 || e.status === 403)) {
+      if ((op.t === 'status' || op.t === 'edit' || op.t === 'master') && (e.status === 409 || e.status === 403)) {
         // bentrok dengan perangkat lain: ikuti server, dan beri tahu pengguna
         await d.delete('outbox', key);
-        await putKv(op.t === 'status' ? 'rev' : 'masterVersion', 0);
+        await putKv(op.t === 'master' ? 'masterVersion' : 'rev', 0);
         await putKv('notice', `Perubahan tidak diterapkan: ${e.message}`);
         continue;
       }
