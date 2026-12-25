@@ -304,23 +304,7 @@ nav button{font-size:14px;min-height:56px}
 .lembar .tbl table{font-size:14px}.lembar .tbl .cari input{font-size:14px;height:34px}.alat button{min-height:40px;font-size:15px}
 @media(min-width:900px){nav button{font-size:16px}}
 #ctx{font-size:14px}.chips{padding-left:0;padding-right:0}
-/* ===== SPV QA ===== */
-#qa .saring input{min-height:48px;grid-column:1/-1}
-.qatabel{width:100%;margin-top:12px;border-collapse:collapse;font-size:15px}
-.qatabel td small{display:block;color:var(--mut);font-size:14px}
-.qafoto img{width:72px;height:72px;object-fit:cover;border-radius:8px;display:block}
-@media(max-width:899px){
-  .qatabel,.qatabel tbody,.qatabel tr,.qatabel td{display:block}.qatabel thead{display:none}
-  .qatabel tr{background:#fff;border:1px solid var(--hair);border-radius:16px;padding:6px 14px;margin-bottom:12px;box-shadow:var(--lift)}
-  .qatabel td{display:grid;grid-template-columns:120px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--hair);overflow-wrap:anywhere}
-  .qatabel td:last-child{border:0}.qatabel td::before{content:attr(data-l);color:var(--mut);font-size:14px}
-  .qatabel td:nth-child(-n+4){font-weight:700;font-size:16px}.qafoto img{width:100%;height:180px}
-}
-@media(min-width:900px){
-  .qatabel{background:#fff}.qatabel th,.qatabel td{border:1px solid #dbe1df;padding:8px 10px;text-align:left;vertical-align:middle}
-  .qatabel th{position:sticky;top:64px;background:#e9eeec}.qatabel td:nth-child(-n+4){font-weight:600}
-  main:has(#qa){max-width:none}#qa .saring input{width:360px}
-}
+.qafoto img{width:40px;height:40px;object-fit:cover;border-radius:4px;display:block}
 /* ===== Edit dan hapus ===== */
 .aksi{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .aksi>button{flex:1;min-height:48px;font-size:15px;font-weight:600}
@@ -332,3 +316,23 @@ dialog.edit fieldset{margin:12px 0 0;border:1px solid var(--line);border-radius:
 dialog.edit fieldset label{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:500}
 dialog.edit fieldset input{width:22px;height:22px;flex:none}
 dialog.edit .act{display:flex;gap:10px;margin-top:16px}dialog.edit .act button{flex:1;min-height:52px}
+/* ===== Data padat: satu tabel untuk HP dan desktop ===== */
+#p1>#sum{display:none}#q{min-height:44px}
+#p1 .saring{margin-top:8px;gap:6px}#p1 .saring>*{min-height:44px;border-radius:8px;font-size:14px}
+.lembar{margin-top:8px}.lembar .tbl{max-height:calc(100dvh - 280px);min-height:240px}
+.lembar .tbl table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0}
+.lembar .tbl tr>*{height:36px;padding:4px 8px}.lembar .tbl tbody tr{cursor:pointer}
+.lembar .tbl tbody th button{width:100%;min-height:28px;border:0;background:none;padding:0;font:inherit;color:inherit}
+.lembar .tbl tr>:first-child{width:40px;min-width:40px;max-width:40px;padding:2px}
+.lembar .tbl .nama{position:sticky;left:40px;z-index:1;max-width:170px;overflow:hidden;text-overflow:ellipsis;font-weight:600;box-shadow:1px 0 0 #b9c4c1}
+.lembar .badge{font-size:13px;padding:1px 6px}
+dialog.detail .hd{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}dialog.detail .hd h3{margin:0 0 6px;font-size:17px}dialog.detail .hd button{min-height:44px;padding:0 14px}
+dialog.detail dl{margin:14px 0;border-top:1px solid var(--hair)}dialog.detail dl div{display:grid;grid-template-columns:140px 1fr;gap:8px;padding:5px 0;border-bottom:1px solid var(--hair);font-size:14px}
+dialog.detail dt{color:var(--mut)}dialog.detail dd{margin:0;overflow-wrap:anywhere}dialog.detail img{max-width:100%;border-radius:8px}
+dialog.detail>input{width:100%;margin-top:12px;min-height:48px}
+@media(max-width:899px){main{padding-left:8px;padding-right:8px}#p1 .saring{grid-template-columns:1fr 1fr}#p1 .saring>:last-child{grid-column:auto}#qa .saring input{min-height:44px}}
+@media(min-width:900px){#q{width:320px}.lembar .tbl{max-height:calc(100dvh - 230px)}.lembar .tbl .nama{left:40px;max-width:320px}main:has(#qa){max-width:none}#qa .saring input{width:360px}#p1 .saring>button{padding:0 16px}}
+.lembar .tbl .cari input{width:0;min-width:100%;height:30px}
+.lembar .tbl thead button{white-space:nowrap}
+.lembar .tbl tbody .nama,.lembar .tbl tfoot .nama,.lembar .tbl thead .nama{left:40px}
+@media(max-width:899px){.alat{flex-wrap:nowrap;padding:4px 6px}.alat span{font-size:13px}.lembar .tbl .nama{max-width:140px}.lembar .tbl{max-height:calc(100dvh - 270px)}}

@@ -83,9 +83,11 @@ with sync_playwright() as p:
     # PIC: data lama ikut pindah, validasi isian, simpan dengan foto
     masuk(pg, 'Nama PIC Cbt')
     tab(pg, 'Data')
-    expect(pg.locator('.card[data-s]')).to_have_count(1)
-    expect(pg.locator('.card[data-s]')).to_contain_text('ITEM LAMA')
-    expect(pg.locator('img.thumb')).to_have_count(1)
+    expect(pg.locator('tr[data-s]')).to_have_count(1)
+    expect(pg.locator('tr[data-s]')).to_contain_text('ITEM LAMA')
+    pg.locator('tr[data-s] th button').first.click()
+    expect(pg.locator('.detail img')).to_have_count(1)
+    pg.locator('.detail .hd button').click()
     tab(pg, 'Input')
     pg.click('.save')
     expect(pg.locator('#msg')).to_contain_text('Lengkapi')
@@ -102,7 +104,7 @@ with sync_playwright() as p:
     pg.click('.save')
     expect(pg.locator('#toast')).to_contain_text('tersimpan')
     tab(pg, 'Data')
-    expect(pg.locator('.card[data-s]')).to_have_count(2)
+    expect(pg.locator('tr[data-s]')).to_have_count(2)
 
     # Offline setelah service worker aktif: aplikasi terbuka dan bisa menyimpan
     pg.evaluate('navigator.serviceWorker.ready.then(()=>1)')
@@ -114,7 +116,7 @@ with sync_playwright() as p:
     pg.click('.save')
     expect(pg.locator('#toast')).to_contain_text('tersimpan')
     tab(pg, 'Data')
-    expect(pg.locator('.card[data-s]')).to_have_count(3)
+    expect(pg.locator('tr[data-s]')).to_have_count(3)
     if ONLINE:
         expect(pg.locator('.sync')).to_contain_text('menunggu')
     ctx.set_offline(False)
@@ -126,26 +128,30 @@ with sync_playwright() as p:
     if ONLINE:
         ctx, pg = buka()
     masuk(pg, 'SPV Cibitung')
-    expect(pg.locator('.card[data-s]')).to_have_count(3)
+    expect(pg.locator('tr[data-s]')).to_have_count(3)
     # SPV tidak memvalidasi; SPV mengedit dan menghapus
-    expect(pg.locator('.card .act')).to_have_count(0)
-    pg.locator('.card[data-s="Menunggu SPV"] .aksi').get_by_role('button', name='Edit').click()
+    pg.locator('tr[data-s="Menunggu SPV"]').click()
+    expect(pg.locator('.detail .act')).to_have_count(0)
+    pg.locator('.detail .aksi').get_by_role('button', name='Edit').click()
     pg.locator('dialog.edit').get_by_role('button', name='Simpan perubahan').click()
-    expect(pg.locator('.card[data-s="Menunggu Admin"]')).to_have_count(3)
-    pg.locator('.card .aksi').first.get_by_role('button', name='Hapus').click()
-    pg.locator('.card .aksi').first.get_by_role('button', name='Batal').click()
-    expect(pg.locator('.card[data-s]')).to_have_count(3)
+    expect(pg.locator('tr[data-s="Menunggu Admin"]')).to_have_count(3)
+    pg.locator('.detail .aksi').get_by_role('button', name='Hapus').click()
+    pg.locator('.detail .aksi').get_by_role('button', name='Batal').click()
+    pg.locator('.detail .hd button').click()
+    expect(pg.locator('tr[data-s]')).to_have_count(3)
     pg.fill('#q', 'item lama')
-    expect(pg.locator('.card[data-s]')).to_have_count(1)
+    expect(pg.locator('tr[data-s]')).to_have_count(1)
     pg.fill('#q', '')
     pg.locator('summary', has_text='Ekspor CSV').click()
     expect(pg.locator('#csv')).to_have_value(__import__('re').compile('ITEM LAMA'))
 
     # Admin: validasi, master, baris kosong tidak tersimpan, dashboard
     masuk(pg, 'Admin', 'rahasia-admin')
-    expect(pg.locator('.card[data-s="Menunggu Admin"]')).to_have_count(3)
-    pg.locator('.card .act .ok').first.click()
-    expect(pg.locator('.card[data-s="Tervalidasi"]')).to_have_count(1)
+    expect(pg.locator('tr[data-s="Menunggu Admin"]')).to_have_count(3)
+    pg.locator('tr[data-s="Menunggu Admin"]').first.click()
+    pg.locator('.detail .act .ok').click()
+    pg.locator('.detail .hd button').click()
+    expect(pg.locator('tr[data-s="Tervalidasi"]')).to_have_count(1)
     tab(pg, 'Setting')
     for nama in ('PIC', 'Coretan', 'Item', 'Defect', 'User', 'Rak', 'Jenis item'):
         pg.locator('.tabs').get_by_role('button', name=nama, exact=True).click()
@@ -177,16 +183,16 @@ with sync_playwright() as p:
 
     # Data contoh: bisa diisi, tampil di dashboard, dan dihapus tanpa menyentuh data lain
     if not ONLINE:
-        asli = pg.locator('.chips button').first.inner_text()
+        asli = pg.locator('[aria-label="Status"] option').first.text_content()
         pg.locator('summary', has_text='Data contoh').click()
         pg.get_by_role('button', name='Isi data contoh').click()
-        expect(pg.locator('.chips button').first).not_to_have_text(asli)
+        expect(pg.locator('[aria-label="Status"] option').first).not_to_have_text(asli)
         tab(pg, 'Dashboard')
         expect(pg.frame_locator('#dash').locator('#rowinfo')).not_to_have_text('4 dari 4 baris')
         tab(pg, 'Data')
         pg.locator('summary', has_text='Data contoh').click()
         pg.get_by_role('button', name='Hapus data contoh').click()
-        expect(pg.locator('.chips button').first).to_have_text(asli)
+        expect(pg.locator('[aria-label="Status"] option').first).to_have_text(asli)
 
     assert not errs, errs
     b.close()

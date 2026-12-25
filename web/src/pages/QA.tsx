@@ -36,15 +36,15 @@ export default function QA({ records }: { records: LocalRec[] }) {
         </select>
       </div>
       {!list.length ? <div className="empty">{records.length ? 'Tidak ada yang cocok.' : 'Belum ada reject asal Produksi.'}</div> : (
-        <table className="qatabel">
+        <div className="lembar"><div className="tbl"><table className="qatabel">
           <thead><tr>{KOLOM.map(k => <th key={k}>{k}</th>)}</tr></thead>
           <tbody>
             {list.slice(p * PER_HALAMAN, (p + 1) * PER_HALAMAN).map(r => {
               const isi = [<>{r.plant}{r.rak && <small>{r.rak}</small>}</>, r.defect, r.tumpak || '-', r.warna || '-', r.item, r.qty, r.tgl.split('-').reverse().join('/'), r.status, <Foto r={r} />];
-              return <tr key={r.uid}>{isi.map((v, i) => <td key={i} data-l={KOLOM[i]}>{v}</td>)}</tr>;
+              return <tr key={r.uid}>{isi.map((v, i) => <td key={i}>{v}</td>)}</tr>;
             })}
           </tbody>
-        </table>
+        </table></div></div>
       )}
       {halaman > 1 && (
         <div className="hal" role="navigation" aria-label="Halaman">
