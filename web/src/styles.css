@@ -402,3 +402,32 @@ header select,header button{max-width:46vw;text-overflow:ellipsis}
 @media(max-width:359px){#akun{max-width:136px}h1{font-size:17px}#ctx{font-size:13px}}
 /* article number 14 digit harus terbaca utuh */
 #scanbox .duo{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+/* ===== Input satu layar, satu pertanyaan ===== */
+#p0{display:block;max-width:640px;margin:0 auto;padding-bottom:96px}#p0[hidden]{display:none}
+.jawaban{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.jawaban button{min-height:36px;max-width:100%;padding:4px 12px;font-size:14px;border-radius:18px;background:#fff;border:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jawaban button:disabled{background:#eef1f0;color:var(--mut);opacity:1}
+.langkah{animation:naik var(--t2) var(--out) backwards}
+.langkah h2{margin:6px 0 12px;font-size:22px;letter-spacing:-.02em}
+.langkah .cari,.langkah input[type=date]{width:100%;min-height:50px;margin-bottom:8px}
+.opsi{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;max-height:52dvh;overflow:auto}
+.daftar{display:flex;flex-direction:column;gap:4px;max-height:44dvh;overflow:auto}
+.opsi button,.daftar button{flex:none;min-height:52px;padding:8px 14px;font-size:16px;font-weight:600;background:#fff;border:1px solid var(--line);border-radius:12px}
+.daftar button{min-height:46px;text-align:left;font-weight:500;font-size:15px}
+.opsi button.on,.daftar button.on{background:var(--head);border-color:var(--head);color:#fff}
+.langkah .lanjut{width:100%;min-height:50px;margin:10px 0 0;background:var(--head);color:#fff;border:0;border-radius:12px}
+.langkah .lanjut.tipis{background:none;color:var(--head)}.langkah .lanjut:disabled{opacity:.4}
+.langkah label{display:block;font-size:14px;margin:10px 0 0}.langkah label>:is(input,select){display:block;width:100%;min-height:48px;margin-top:4px}
+.langkah .row{display:flex;gap:8px;margin-bottom:8px}.langkah .row input{flex:1;min-width:0}.langkah .row .cam{flex:none;width:56px;margin:0}
+.langkah .qty{display:flex;gap:8px;align-items:center;justify-content:center}.langkah .qty button{width:56px;height:56px;font-size:26px}
+.langkah .qty input{width:110px;height:56px;text-align:center;font-size:24px;font-weight:700}
+.langkah label.cam{display:flex;align-items:center;justify-content:center;min-height:56px;margin-top:12px;font-weight:600}
+.langkah #prev{max-height:160px;margin-top:10px}
+.langkah .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.langkah .auto{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border:0;background:none;padding:0}.langkah .auto input{min-height:40px;background:#eef1f0;padding:4px 8px}
+#p0 .bar{grid-template-columns:96px 1fr}#p0 .bar progress{grid-column:1/-1;width:100%;height:4px}
+@media(min-width:900px){#p0{padding-bottom:0}#p0 .bar{position:sticky;bottom:16px;max-width:none;grid-template-columns:140px 1fr;margin-top:16px}}
+.langkah .auto input{width:100%;min-width:0}
+.langkah .qty>span{font-weight:700;color:var(--mut)}.langkah .qty>span{order:1}
+.langkah .lanjut{margin:0 0 8px}.langkah .lanjut.tipis{min-height:40px}
+#p0 .bar progress::-webkit-progress-value{background:var(--brass)}

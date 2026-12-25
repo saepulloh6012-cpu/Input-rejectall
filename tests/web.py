@@ -11,27 +11,30 @@ LAMA = {'id': 1, 'tgl': '2026-12-01', 'asal': 'Produksi', 'plant': 'Plant Cibitu
         'foto64': 'data:image/png;base64,' + base64.b64encode(PNG).decode()}
 
 
-def bagian(pg, judul):
-    tombol = pg.locator(f'#p0 [data-s="{judul}"] > h2 button')
-    if tombol.get_attribute('aria-expanded') != 'true':
-        tombol.click()
+def ke(pg, k):
+    """Buka langkah k: sudah tampil, atau ketuk jawabannya di atas."""
+    langkah = pg.locator(f'#p0 [data-s="{k}"]')
+    chip = pg.locator(f'.jawaban button[data-k="{k}"]')
+    expect(langkah.or_(chip).first).to_be_visible()
+    if not langkah.count():
+        chip.click()
+
+
+def jawab(pg, k, teks=None):
+    ke(pg, k)
+    pilihan = pg.locator(f'#v-{k} button:not(.lanjut)')
+    (pilihan.filter(has_text=teks) if teks else pilihan).first.click()
 
 
 def isi(pg):
-    bagian(pg, 'Informasi temuan')
-    pg.locator('#v-asal button', has_text='Produksi').click()
-    bagian(pg, 'Item')
-    pg.locator('#v-jenis button').click()
-    pg.locator('#opts label', has_text='Pipa Standart').click()
-    pg.locator('#v-item button').click()
-    pg.locator('#opts label').first.click()
-    bagian(pg, 'Defect')
-    pg.locator('#v-defect button').first.click()
-    pg.locator('#v-kategori button').click()
-    pg.locator('#opts label').first.click()
-    bagian(pg, 'Lokasi dan penanda')
-    pg.locator('#v-warna button').click()
-    pg.locator('#opts label').first.click()
+    jawab(pg, 'asal', 'Produksi')
+    jawab(pg, 'jenis', 'Pipa Standart')
+    if pg.locator('#p0 [data-s="sub"]').count():
+        jawab(pg, 'sub')
+    jawab(pg, 'item')
+    jawab(pg, 'defect')
+    jawab(pg, 'kategori')
+    jawab(pg, 'warna')
 
 
 def tab(pg, nama):
@@ -94,13 +97,11 @@ with sync_playwright() as p:
     pg.click('.save')
     expect(pg.locator('#msg')).to_contain_text('Lengkapi')
     isi(pg)
-    bagian(pg, 'Defect')
     pg.fill('#qty', '1.5')
     pg.click('.save')
     expect(pg.locator('#msg')).to_contain_text('Qty')
     pg.fill('#qty', '2')
     pg.set_input_files('#foto', files=[{'name': 'a.png', 'mimeType': 'image/png', 'buffer': PNG}])
-    bagian(pg, 'Informasi temuan')
     expect(pg.locator('#prev')).to_be_visible()
     expect(pg.locator('#total')).to_have_value('200.000')
     pg.click('.save')
@@ -128,47 +129,44 @@ with sync_playwright() as p:
 
     # Scan fitting: BoxID|Article, nama item dari master (article + jenis sama)
     tab(pg, 'Input')
-    bagian(pg, 'Item')
-    pg.locator('#v-jenis button').click()
-    pg.locator('#opts label').filter(has_text=__import__('re').compile('^Fitting$')).click()
+    jawab(pg, 'jenis', __import__('re').compile('^Fitting$'))
     for kode, box, art, item in (('BOX1|CONTOH-CBT', 'BOX1', 'CONTOH-CBT', 'CONTOH Fitting CBT'), ('BOX2 | CONTOH-LA', 'BOX2', 'CONTOH-LA', 'CONTOH Fitting LA')):
         pg.fill('#scan', kode)
         pg.press('#scan', 'Enter')
+        ke(pg, 'item')
         expect(pg.locator('#boxid')).to_have_value(box)
         expect(pg.locator('#artikel')).to_have_value(art)
-        expect(pg.locator('#v-item button')).to_contain_text(item)
+        expect(pg.locator('#v-item button.on')).to_contain_text(item)
         expect(pg.locator('#harga')).to_have_value('10.000')
     # relasi item → article: pilih item lain secara manual, barcode lama dilepas
-    pg.locator('#v-item button').click()
-    pg.locator('#opts label', has_text='CONTOH Fitting CBT').click()
+    jawab(pg, 'item', 'CONTOH Fitting CBT')
+    ke(pg, 'item')
     expect(pg.locator('#artikel')).to_have_value('CONTOH-CBT')
     expect(pg.locator('#scan')).to_have_value('')
     expect(pg.locator('#boxid')).to_have_value('')
     # hierarki: Jenis item = kelompok, Sub kategori = HDPE, Kelox, dst.
     def pilih(field, teks=None):
-        pg.locator(f'#v-{field} button').click()
-        isi_opsi = pg.locator('#opts label').all_text_contents()
+        ke(pg, field)
+        isi_opsi = pg.locator(f'#v-{field} button').all_text_contents()
         if teks:
-            pg.locator('#opts label', has_text=teks).first.click()
-        else:
-            pg.keyboard.press('Escape')
+            jawab(pg, field, teks)
         return isi_opsi
+
+    def cari_item(kata):
+        ke(pg, 'item')
+        pg.fill('#v-item input[aria-label="Cari nama item"]', kata)
+        expect(pg.locator('#v-item .daftar button')).to_have_count(0)
+
     jenis = pilih('jenis')
     assert 'Pipa Standart' in jenis and 'Pipa Retail' not in jenis, jenis
     pilih('jenis', 'Pipa Project')
     assert {'HDPE', 'Kelox', 'Pipa PPR', 'SAFE', 'JACKING'} <= set(pilih('sub'))
     pilih('sub', 'Kelox')
-    pg.locator('#v-item button').click()
-    pg.locator('#dlg input[aria-label="Cari"]').fill('PROTEC')  # fitting Kelox tidak ada di Pipa Project
-    expect(pg.locator('#opts label')).to_have_count(0)
-    pg.keyboard.press('Escape')
-    pilih('jenis', 'Fitting')
+    cari_item('PROTEC')  # fitting Kelox tidak ada di Pipa Project
+    pilih('jenis', __import__('re').compile('^Fitting$'))
     assert {'Fitting Lokal', 'Fitting Import', 'Fitting PPR', 'PPSU', 'Kelox'} <= set(pilih('sub'))
     pilih('sub', 'Kelox')
-    pg.locator('#v-item button').click()
-    pg.locator('#dlg input[aria-label="Cari"]').fill('MULTILAYER')  # pipa Kelox tidak ada di Fitting
-    expect(pg.locator('#opts label')).to_have_count(0)
-    pg.keyboard.press('Escape')
+    cari_item('MULTILAYER')  # pipa Kelox tidak ada di Fitting
     pilih('sub', 'Fitting Lokal')
     pg.fill('#scan', 'BOX3|TIDAK-ADA')
     pg.press('#scan', 'Enter')

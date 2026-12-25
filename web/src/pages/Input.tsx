@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { db, type LocalRec } from '../db';
 import { defectUntuk, asalList, isBox, itemList, J, KELOMPOK, subKelompok, type Sub, kategoriList, lines, newUid, nilai, plantList, pecahScan, cariArtikel, qtyOk, tanpaLok, today, uom, type Form, type Master, type User } from '../domain';
 import { compress } from '../image';
 import { enqueue } from '../sync';
-import { dariTombol } from '../motion';
+import '../motion';
 
 const kosong = (): Form => ({ tgl: today(), asal: '', plant: '', pic: '', jenis: '', scan: '', boxid: '', artikel: '', item: '', defect: [], kategori: '', qty: '1', harga: '', total: '', tonase: '', rak: '', tumpak: '', warna: '', asalplant: '', nosj: '', tglkirim: '', tglsampai: '' });
 const only = (a: string[]) => (a.length === 1 ? a[0] : '');
@@ -49,11 +49,10 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   const [bad, setBad] = useState<string[]>([]);
   const [msg, setMsg] = useState('');
   const [yakin, setYakin] = useState(false);
-  const [pick, setPick] = useState<string | null>(null);
+  const [ubah, setUbah] = useState<string | null>(null); // isian yang sedang diubah
+  const [cari, setCari] = useState('');
   const [subPilih, setSub] = useState('');
   const [grupPilih, setGrup] = useState('');
-  const [cariDefect, setCariDefect] = useState('');
-  const [buka, setBuka] = useState<string | null>('Informasi temuan'); // satu bagian terbuka
 
   const set = (p: Partial<Form>) => setRaw(r => ({ ...derive(master, user, r), ...p }));
   useEffect(() => () => { if (foto) URL.revokeObjectURL(foto.url); }, [foto]);
@@ -73,16 +72,6 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   const box = f.jenis ? isBox(f.jenis) : grup === 'Fitting';
   const barang = [...new Set((sub ? [sub] : subs).flatMap(s => isiSub(s).map(x => x[1])))];
   const semuaDefect = f.asal ? defectUntuk(master, f.asal, f.jenis, f.item) : [];
-  const opsi: Record<string, { label: string; list: string[] }> = {
-    asalplant: { label: 'Asal plant', list: plantList(master).filter(x => x !== f.plant) },
-    plant: { label: ant ? 'Plant penerima' : 'Asal plant', list: plantList(master) },
-    jenis: { label: 'Jenis item', list: daftarGrup },
-    sub: { label: 'Sub kategori', list: subs.map(s => s.label) },
-    item: { label: 'Nama item', list: barang },
-    kategori: { label: 'Kategori defect', list: kategoriList(master, f.asal, f.jenis) },
-    rak: { label: 'Asal rak', list: lines(cfg?.rak) },
-    warna: { label: 'Warna coretan', list: lines(cfg?.warna) },
-  };
   const lepas = { item: '', scan: '', boxid: '', artikel: '' };
   const change = (k: string, v: string) => {
     if (k === 'jenis') {
@@ -106,17 +95,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
     ...(tanpaLok(f) ? [] : [['warna', 'Warna coretan', !!f.warna] as [string, string, boolean]]),
   ];
   const sisa = wajib.filter(w => !w[2]);
-  const lengkap = (...k: string[]) => wajib.filter(w => k.includes(w[0])).every(w => w[2]);
-  const jumpTo = (k: string) => {
-    const t = document.getElementById('v-' + k);
-    const bagian = t?.closest('section')?.dataset.s;
-    if (bagian) setBuka(bagian);
-    setTimeout(() => { t?.scrollIntoView({ block: 'center' }); t?.querySelector<HTMLElement>('input,button')?.focus({ preventScroll: true }); }, 280);
-  };
-  const tampilkan = (judul: string | null) => {
-    setBuka(judul);
-    if (judul) setTimeout(() => document.querySelector(`#p0 [data-s="${judul}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 280);
-  };
+  const jumpTo = (k: string) => setUbah(k === 'qty' ? null : k);
   const err = (k: string) => bad.includes(k) && sisa.some(w => w[0] === k) && <div className="err">ⓘ Wajib diisi</div>;
 
   function scan(value: string) {
@@ -146,7 +125,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
     finally { if (ke === fotoKe.current) setProses(false); }
   }
   function reset(all: boolean) {
-    fotoKe.current++; setFoto(null); setProses(false); setBad([]); setMsg(''); setBuka('Informasi temuan');
+    fotoKe.current++; setFoto(null); setProses(false); setBad([]); setMsg(''); setUbah(null); setCari('');
     if (all) { setGrup(''); setSub(''); }
     setRaw(all ? r => ({ ...kosong(), tgl: r.tgl }) : r => ({ ...derive(master, user, r), scan: '', boxid: '', artikel: '', item: '', defect: [], kategori: '', rak: '', tumpak: '', qty: '1', nosj: '', tglkirim: '', tglsampai: '' }));
   }
@@ -169,86 +148,50 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
     finally { saving.current = false; }
   }
 
-  const fld = (k: string, req = true) => {
-    const v = k === 'sub' ? subAktif : k === 'jenis' ? grup : f[k as 'plant'];
-    const locked = k === 'plant' && user.peran === 'PIC';
-    return (
-      <>
-        <span className={'lb' + (req ? ' req' : '')}>{opsi[k].label}</span>
-        <div id={'v-' + k}>
-          <button type="button" className="fld" disabled={locked} aria-label={`${opsi[k].label}: ${v || 'belum dipilih'}`} onClick={() => setPick(k)}>
-            <span className={v ? '' : 'ph'}>{v || 'Pilih'}</span><span>▾</span>
-          </button>
-          {err(k)}
-        </div>
-      </>
-    );
+  /* Satu pertanyaan per layar: langkah = isian wajib pertama yang masih kosong (atau yang diketuk untuk diubah). */
+  const langkah = ubah ?? sisa.find(w => w[0] !== 'qty')?.[0] ?? 'akhir';
+  const pilih = (k: string, v: string) => { change(k, v); setUbah(null); setCari(''); };
+  const jawaban: [string, string][] = ([
+    ['tgl', f.tgl.split('-').reverse().join('/')], ['asal', f.asal], ['asalplant', f.asalplant], ['plant', f.plant], ['pic', f.pic],
+    ['jenis', grup], ['sub', subAktif !== grup ? subAktif : ''], ['item', f.item], ['defect', f.defect.join(', ')],
+    ['kategori', f.kategori], ['warna', tanpaLok(f) ? '' : f.warna],
+  ] as [string, string][]).filter(x => x[1] && x[0] !== langkah);
+  const judul: Record<string, string> = {
+    tgl: 'Tanggal temuan', asal: 'Asal reject', asalplant: 'Dari plant mana?', plant: ant ? 'Plant penerima' : 'Plant', pic: 'Siapa yang menemukan?',
+    jenis: 'Jenis item', sub: 'Sub kategori', item: 'Item yang mana?', defect: 'Apa defectnya?', kategori: 'Kategori defect', warna: 'Warna coretan', akhir: 'Jumlah dan bukti',
   };
-  const seg = (k: string, list: string[], cls: string, on: (v: string) => boolean, tap: (v: string) => void, empty: string): ReactNode => (
-    <div id={'v-' + k}>
-      <div className={cls}>
-        {list.map(o => <button type="button" key={o} aria-pressed={on(o)} className={on(o) ? 'on' : ''} onClick={() => tap(o)}>{o}</button>)}
-        {!list.length && <span>{empty}</span>}
-      </div>
-      {err(k)}
+  const pilihan: Record<string, string[]> = {
+    asal: asalList(master), asalplant: plantList(master).filter(x => x !== f.plant), plant: plantList(master), pic: lines(cfg?.pic),
+    jenis: daftarGrup, sub: subs.map(s => s.label), kategori: kategoriList(master, f.asal, f.jenis), warna: lines(cfg?.warna),
+  };
+  const cocok = (list: string[]) => list.filter(v => v.toLowerCase().includes(cari.toLowerCase()));
+  const kotakCari = (label: string, list: string[]) => list.length > 8 && (
+    <input type="search" className="cari" aria-label={label} placeholder={`${label} (${list.length})`} value={cari} onChange={e => setCari(e.target.value)} onKeyDown={e => e.key === 'Enter' && e.preventDefault()} />
+  );
+  const tombol = (list: string[], aktif: (v: string) => boolean, tap: (v: string) => void, kelas = 'opsi') => (
+    <div className={kelas}>
+      {list.map(o => <button type="button" key={o} aria-pressed={aktif(o)} className={aktif(o) ? 'on' : ''} onClick={() => tap(o)}>{o}</button>)}
+      {!list.length && <p>Belum ada pilihan. Admin bisa menambahkan di Setting.</p>}
     </div>
   );
   const input = (k: 'tumpak' | 'nosj' | 'tglkirim' | 'tglsampai', label: string, type = 'text') => (
-    <><label htmlFor={k}>{label}</label><input id={k} type={type} autoComplete="off" value={f[k]} onChange={e => set({ [k]: e.target.value })} /></>
+    <label>{label}<input id={k} type={type} autoComplete="off" value={f[k]} onChange={e => set({ [k]: e.target.value })} /></label>
   );
-  const ringkas: Record<string, string[]> = {
-    'Informasi temuan': [f.asal, f.plant, f.pic],
-    Item: [grup, subAktif !== grup ? subAktif : '', f.item],
-    Defect: [f.defect.join(', '), f.kategori, f.defect.length ? f.qty + ' ' + uom(f.jenis) : ''],
-    'Nilai dan tonase': [f.total && 'Rp ' + f.total, f.tonase && f.tonase + ' ton'],
-    'Lokasi dan penanda': [f.warna, f.rak, f.tumpak],
-  };
-  const sec = (judul: string, done: boolean, children: ReactNode) => {
-    const on = buka === judul;
-    return (
-      <section className={'blk lipat' + (done ? ' done' : '') + (on ? ' buka' : '')} data-s={judul}>
-        <h2 className="sec">
-          <button type="button" aria-expanded={on} onClick={() => tampilkan(on ? null : judul)}>
-            <span>{judul}<small>{ringkas[judul].filter(Boolean).join(', ') || 'Ketuk untuk mengisi'}</small></span>
-            {done && <em>Lengkap</em>}
-          </button>
-        </h2>
-        <div className="isi" inert={!on}>
-          <div>
-            {children}
-            <button type="button" className="lanjut" onClick={e => tampilkan(e.currentTarget.closest('section')?.nextElementSibling?.getAttribute('data-s') ?? null)}>Lanjut</button>
-          </div>
-        </div>
-      </section>
-    );
-  };
 
   return (
     <form id="p0" noValidate hidden={hidden} onSubmit={simpan}>
-      {sec('Informasi temuan', lengkap('tgl', 'asal', 'asalplant', 'plant', 'pic'), <>
-        <label htmlFor="tgl" className="req">Tanggal temuan</label>
-        <div id="v-tgl"><input type="date" id="tgl" value={f.tgl} onChange={e => set({ tgl: e.target.value })} />{err('tgl')}</div>
-        <span className="lb">Foto bukti temuan</span>
-        {foto && <img id="prev" src={foto.url} alt="Bukti temuan" />}
-        <label className="cam">
-          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 7h4l2-2h4l2 2h4v12H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
-          <small>{proses ? 'Memproses foto…' : foto ? 'Ganti foto' : 'Ambil foto bukti'}</small>
-          <input type="file" id="foto" accept="image/*" capture="environment" aria-label="Foto bukti" onChange={e => { ambilFoto(e.target.files?.[0]); e.target.value = ''; }} />
-        </label>
-        <span className="lb req">Asal reject</span>
-        {seg('asal', asalList(master), 'seg', o => o === f.asal, o => o !== f.asal && set({ asal: o, defect: [], kategori: '' }), 'Belum ada asal reject.')}
-        {ant && fld('asalplant')}
-        {fld('plant')}
-        <span className="lb req">Nama yang menemukan</span>
-        {seg('pic', user.peran === 'PIC' ? [user.nama] : lines(cfg?.pic), 'seg', o => o === f.pic, o => set({ pic: o }), 'Pilih plant dulu.')}
-      </>)}
-      {sec('Item', lengkap('jenis', 'item'), <>
-        {fld('jenis')}
-        {subs.length > 1 && fld('sub')}
-        {box && <div id="scanbox">
-          <label htmlFor="scan">Scan barcode</label>
+      {jawaban.length > 0 && (
+        <div className="jawaban" aria-label="Sudah diisi, ketuk untuk mengubah">
+          {jawaban.map(([k, v]) => <button type="button" key={k} data-k={k} disabled={user.peran === 'PIC' && (k === 'plant' || k === 'pic')} aria-label={`Ubah ${judul[k]}: ${v}`} onClick={() => { setCari(''); setUbah(k); }}>{v}</button>)}
+        </div>
+      )}
+      <section className="langkah" key={langkah} data-s={langkah}>
+        <h2>{judul[langkah]}</h2>
+        {langkah === 'tgl' && <div id="v-tgl"><input type="date" id="tgl" aria-label="Tanggal temuan" value={f.tgl} onChange={e => set({ tgl: e.target.value })} />
+          <button type="button" className="lanjut" onClick={() => setUbah(null)}>Lanjut</button></div>}
+        {box && (langkah === 'sub' || langkah === 'item') && <div id="scanbox">
           <div className="row">
-            <input id="scan" placeholder="BoxID|Article number" autoComplete="off" enterKeyHint="done" value={f.scan}
+            <input id="scan" aria-label="Scan barcode" placeholder="Scan: BoxID|Article number" autoComplete="off" enterKeyHint="done" value={f.scan}
               onChange={e => set({ scan: e.target.value })} onBlur={e => scan(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); scan(e.currentTarget.value); } }} />
             <label className="cam">
@@ -256,78 +199,63 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
               <input type="file" accept="image/*" capture="environment" aria-label="Foto barcode" onChange={e => { scanFoto(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
           </div>
-          <div className="duo">
-            <div><label htmlFor="boxid">Box ID</label><input id="boxid" placeholder="–" readOnly value={f.boxid} /></div>
-            <div><label htmlFor="artikel">Article number</label><input id="artikel" placeholder="–" readOnly value={f.artikel} /></div>
-          </div>
+          {f.item && <div className="auto">
+            {([['boxid', 'Box ID'], ['artikel', 'Article'], ['harga', 'Harga (Rp)']] as const).map(([k, l]) => <label key={k}>{l}<input id={k} placeholder="-" readOnly value={f[k]} /></label>)}
+          </div>}
         </div>}
-        {fld('item')}
-      </>)}
-      {sec('Defect', lengkap('defect', 'kategori', 'qty'), <>
-        <span className="lb req">Jenis defect</span>
-        {semuaDefect.length > 12 && <input className="caridefect" aria-label="Cari jenis defect" placeholder={`Cari dari ${semuaDefect.length} jenis defect`} value={cariDefect} onChange={e => setCariDefect(e.target.value)} onKeyDown={e => e.key === 'Enter' && e.preventDefault()} />}
-        {seg('defect', semuaDefect.filter(x => f.defect.includes(x) || x.toLowerCase().includes(cariDefect.toLowerCase())), 'pick', o => f.defect.includes(o),
-          o => set({ defect: f.defect.includes(o) ? f.defect.filter(x => x !== o) : [...f.defect, o] }), 'Pilih asal reject dulu.')}
-        {fld('kategori')}
-        <label htmlFor="qty" className="req">Qty reject</label>
-        <div id="v-qty">
-          <div className="qty">
-            <input type="number" id="qty" min="1" inputMode="numeric" value={f.qty} onChange={e => set({ qty: e.target.value })} />
-            <button type="button" data-d="-1" aria-label="Kurangi" onClick={() => set({ qty: String(Math.max(1, +f.qty - 1)) })}>−</button>
-            <button type="button" data-d="1" aria-label="Tambah" onClick={() => set({ qty: String(Math.max(1, +f.qty + 1)) })}>+</button>
+        {pilihan[langkah] && <div id={'v-' + langkah}>
+          {kotakCari('Cari', pilihan[langkah])}
+          {tombol(cocok(pilihan[langkah]), o => o === (langkah === 'jenis' ? grup : langkah === 'sub' ? subAktif : f[langkah as 'plant']), o => pilih(langkah, o))}
+        </div>}
+        {langkah === 'item' && <div id="v-item">
+          <input type="search" className="cari" aria-label="Cari nama item" placeholder={`Ketik untuk mencari dari ${barang.length} item`} value={cari} onChange={e => setCari(e.target.value)} onKeyDown={e => e.key === 'Enter' && e.preventDefault()} />
+          {tombol(cocok(barang).slice(0, 40), o => o === f.item, o => pilih('item', o), 'daftar')}
+          {cocok(barang).length > 40 && <p className="note">40 pertama ditampilkan. Ketik ukuran atau nama untuk mempersempit.</p>}
+        </div>}
+        {langkah === 'defect' && <div id="v-defect">
+          {kotakCari('Cari jenis defect', semuaDefect)}
+          {ubah === 'defect'
+            ? <button type="button" className="lanjut" disabled={!f.defect.length} onClick={() => { setUbah(null); setCari(''); }}>Lanjut ({f.defect.length} dipilih)</button>
+            : <button type="button" className="lanjut tipis" onClick={() => setUbah('defect')}>Pilih lebih dari satu</button>}
+          {tombol(cocok(semuaDefect), o => f.defect.includes(o), o => set({ defect: f.defect.includes(o) ? f.defect.filter(x => x !== o) : [...f.defect, o] }), 'daftar')}
+        </div>}
+        {langkah === 'akhir' && <>
+          <div id="v-qty">
+            <div className="qty">
+              <button type="button" data-d="-1" aria-label="Kurangi" onClick={() => set({ qty: String(Math.max(1, +f.qty - 1)) })}>−</button>
+              <input type="number" id="qty" aria-label="Qty reject" min="1" inputMode="numeric" value={f.qty} onChange={e => set({ qty: e.target.value })} />
+              <button type="button" data-d="1" aria-label="Tambah" onClick={() => set({ qty: String(Math.max(1, +f.qty + 1)) })}>+</button>
+              <span>{uom(f.jenis)}</span>
+            </div>
+            {err('qty')}
           </div>
-          {err('qty')}
-        </div>
-        {ant && <div>{input('nosj', 'No. SJ')}{input('tglkirim', 'Tgl pengiriman', 'date')}{input('tglsampai', 'Tgl sampai', 'date')}</div>}
-      </>)}
-      {sec('Nilai dan tonase', lengkap('item', 'qty'), <>
-        <div className="auto">
-          {([['harga', 'Harga satuan (Rp)'], ['total', 'Total harga (Rp)'], ['tonase', 'Tonase (ton)']] as const).map(([k, l]) =>
-            <div key={k}><label htmlFor={k}>{l}</label><input id={k} placeholder="–" readOnly value={f[k]} /></div>)}
-        </div>
-        <p className="note">Otomatis dari Master plant. Angka awal hanya contoh.</p>
-      </>)}
-      {!tanpaLok(f) && sec('Lokasi dan penanda', lengkap('warna'), <>
-        <div className="duo"><div>{fld('rak', false)}</div><div>{input('tumpak', 'Nomor tumpak')}</div></div>
-        {fld('warna')}
-      </>)}
+          {foto && <img id="prev" src={foto.url} alt="Bukti temuan" />}
+          <label className="cam">
+            <span>{proses ? 'Memproses foto…' : foto ? 'Ganti foto' : '📷 Ambil foto bukti'}</span>
+            <input type="file" id="foto" accept="image/*" capture="environment" aria-label="Foto bukti" onChange={e => { ambilFoto(e.target.files?.[0]); e.target.value = ''; }} />
+          </label>
+          {!tanpaLok(f) && <div className="duo">
+            <label>Asal rak<select id="rak" value={f.rak} onChange={e => set({ rak: e.target.value })}><option value="">-</option>{lines(cfg?.rak).map(x => <option key={x}>{x}</option>)}</select></label>
+            {input('tumpak', 'Nomor tumpak')}
+          </div>}
+          {ant && <div>{input('nosj', 'No. SJ')}<div className="duo">{input('tglkirim', 'Tgl pengiriman', 'date')}{input('tglsampai', 'Tgl sampai', 'date')}</div></div>}
+          {box && <div className="duo">
+            <label>Box ID<input id="boxid" placeholder="-" readOnly value={f.boxid} /></label>
+            <label>Article<input id="artikel" placeholder="-" readOnly value={f.artikel} /></label>
+          </div>}
+          <div className="auto">
+            {([['harga', 'Harga (Rp)'], ['total', 'Total (Rp)'], ['tonase', 'Tonase (ton)']] as const).map(([k, l]) =>
+              <label key={k}>{l}<input id={k} placeholder="–" readOnly value={f[k]} /></label>)}
+          </div>
+        </>}
+        {bad.includes(langkah) && sisa.some(w => w[0] === langkah) && <div className="err">ⓘ Wajib diisi</div>}
+      </section>
       <p id="msg" role="status">{msg}</p>
       <div className="bar">
-        <div className="prog">
-          <progress id="pg" max={wajib.length} value={wajib.length - sisa.length} aria-label="Kelengkapan" />
-          <button type="button" id="jump" onClick={() => sisa.length && jumpTo(sisa[0][0])}>
-            <span>{sisa.length ? 'Berikutnya: ' + sisa[0][1] : 'Semua isian wajib lengkap'}</span>
-            <b>{f.total ? 'Rp ' + f.total : sisa.length ? 'Kurang ' + sisa.length : 'Siap disimpan'}</b>
-          </button>
-        </div>
+        <progress id="pg" max={wajib.length} value={wajib.length - sisa.length} aria-label="Kelengkapan" />
         <button type="button" id="cancel" onClick={() => { if (yakin) { setYakin(false); reset(true); } else setYakin(true); }}>{yakin ? 'Ketuk lagi' : 'Batal'}</button>
         <button className="save">Simpan temuan</button>
       </div>
-      {pick && <Picker title={opsi[pick].label} list={opsi[pick].list} value={pick === 'sub' ? subAktif : pick === 'jenis' ? grup : f[pick as 'plant']} clearable={pick !== 'kategori'}
-        empty={pick === 'rak' ? 'Belum ada rak untuk plant ini. Admin bisa menambahkan di Setting, tab Rak.' : 'Belum ada pilihan. Isi field sebelumnya dulu.'}
-        onPick={v => { change(pick, v); setPick(null); }} onClose={() => setPick(null)} />}
     </form>
-  );
-}
-
-function Picker({ title, list, value, empty, clearable, onPick, onClose }: { title: string; list: string[]; value: string; empty: string; clearable: boolean; onPick: (v: string) => void; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const [q, setQ] = useState('');
-  useEffect(() => { if (ref.current && !ref.current.open) { ref.current.showModal(); dariTombol(ref.current); } }, []);
-  return (
-    <dialog ref={ref} id="dlg" onClose={onClose}>
-      <h3>{title}</h3>
-      {list.length > 7 && <div className="s"><input placeholder="Cari" aria-label="Cari" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && e.preventDefault()} /></div>}
-      <div id="opts">
-        {list.filter(v => v.toLowerCase().includes(q.toLowerCase())).slice(0, 100).map(v =>
-          <label key={v}><input type="radio" name="o" checked={v === value} onChange={() => onPick(v)} onClick={() => v === value && onPick(v)} />{v}</label>)}
-        {!list.length && empty}
-        {list.filter(v => v.toLowerCase().includes(q.toLowerCase())).length > 100 && <p>Menampilkan 100 pertama. Ketik di Cari untuk mempersempit.</p>}
-      </div>
-      <div className="f">
-        <button type="button" style={{ visibility: clearable ? undefined : 'hidden' }} onClick={() => onPick('')}>Kosongkan</button>
-        <button type="button" id="done" onClick={onClose}>Selesai</button>
-      </div>
-    </dialog>
   );
 }
