@@ -462,7 +462,7 @@ header select,header button{max-width:46vw;text-overflow:ellipsis}
 .appsheet .kertas{background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px 16px}
 .appsheet .baris{padding:14px 0;border-bottom:1px solid var(--line)}.appsheet .baris:last-child{border-bottom:0}
 .appsheet .lb{display:block;margin:0 0 6px;font-size:13px;font-weight:600;color:var(--mut)}
-.appsheet :is(input,.fld){width:100%;min-width:0;min-height:48px}
+.appsheet :is(input:not([type=file]),.fld){width:100%;min-width:0;min-height:48px}
 .appsheet .seg{display:flex;flex-wrap:wrap;gap:8px}.appsheet .seg button{flex:1 1 auto;min-height:44px;padding:6px 14px}
 .appsheet .seg button.on{background:var(--head);border-color:var(--head);color:#fff}
 .appsheet label{display:block;font-size:13px}.appsheet .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}

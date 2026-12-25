@@ -108,6 +108,8 @@ with sync_playwright() as p:
     pg.fill('#qty', '2')
     pg.set_input_files('#foto', files=[{'name': 'a.png', 'mimeType': 'image/png', 'buffer': PNG}])
     expect(pg.locator('#prev')).to_be_visible()
+    pg.set_input_files('#galeri', files=[{'name': 'b.png', 'mimeType': 'image/png', 'buffer': PNG}])
+    expect(pg.locator('#prev')).to_be_visible()
     expect(pg.locator('#total')).to_have_count(0)  # harga tidak ditampilkan di form
     pg.click('.save')
     expect(pg.locator('#toast')).to_contain_text('tersimpan')

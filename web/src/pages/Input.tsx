@@ -230,10 +230,14 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
         <div className="baris">
           <span className="lb">Foto bukti</span>
           {foto && <img id="prev" src={foto.url} alt="Bukti temuan" />}
-          <label className="cam">
-            <span>{proses ? 'Memproses foto…' : foto ? 'Ganti foto' : '📷 Ambil foto bukti'}</span>
-            <input type="file" id="foto" accept="image/*" capture="environment" aria-label="Foto bukti" onChange={e => { ambilFoto(e.target.files?.[0]); e.target.value = ''; }} />
-          </label>
+          {proses && <p className="note" role="status">Memproses foto…</p>}
+          <div className="duo">
+            {([['foto', '📷 Kamera', 'environment', 'Foto bukti'], ['galeri', '🖼️ Galeri', undefined, 'Foto dari galeri']] as const).map(([id, teks, capture, label]) =>
+              <label key={id} className="cam">
+                <span>{teks}</span>
+                <input type="file" id={id} accept="image/*" capture={capture} aria-label={label} onChange={e => { ambilFoto(e.target.files?.[0]); e.target.value = ''; }} />
+              </label>)}
+          </div>
         </div>
         {!tanpaLok(f) && <>
           {isian('rak', false)}
