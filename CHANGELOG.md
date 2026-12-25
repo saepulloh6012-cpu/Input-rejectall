@@ -1,5 +1,6 @@
 # Changelog
 
+- Input: harga, total, dan tonase tidak ditampilkan di form (tetap dihitung dan disimpan).
 - 2026-12-25: Tampilan HP bergaya aplikasi: bar atas berwarna, pilihan berupa baris penuh, tombol Kembali, tombol + di Data.
 
 - 2026-12-25: Form input satu layar: satu pertanyaan per langkah, otomatis maju, tanpa bagian lipat dan jendela pilihan.

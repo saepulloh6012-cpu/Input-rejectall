@@ -103,7 +103,7 @@ with sync_playwright() as p:
     pg.fill('#qty', '2')
     pg.set_input_files('#foto', files=[{'name': 'a.png', 'mimeType': 'image/png', 'buffer': PNG}])
     expect(pg.locator('#prev')).to_be_visible()
-    expect(pg.locator('#total')).to_have_value('200.000')
+    expect(pg.locator('#total')).to_have_count(0)  # harga tidak ditampilkan di form
     pg.click('.save')
     expect(pg.locator('#toast')).to_contain_text('tersimpan')
     tab(pg, 'Data')
@@ -137,7 +137,7 @@ with sync_playwright() as p:
         expect(pg.locator('#boxid')).to_have_value(box)
         expect(pg.locator('#artikel')).to_have_value(art)
         expect(pg.locator('#v-item button.on')).to_contain_text(item)
-        expect(pg.locator('#harga')).to_have_value('10.000')
+        expect(pg.locator('#harga')).to_have_count(0)
     # relasi item → article: pilih item lain secara manual, barcode lama dilepas
     jawab(pg, 'item', 'CONTOH Fitting CBT')
     ke(pg, 'item')

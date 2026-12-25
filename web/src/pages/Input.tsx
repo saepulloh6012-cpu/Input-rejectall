@@ -203,7 +203,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
             </label>
           </div>
           {f.item && <div className="auto">
-            {([['boxid', 'Box ID'], ['artikel', 'Article'], ['harga', 'Harga (Rp)']] as const).map(([k, l]) => <label key={k}>{l}<input id={k} placeholder="-" readOnly value={f[k]} /></label>)}
+            {([['boxid', 'Box ID'], ['artikel', 'Article']] as const).map(([k, l]) => <label key={k}>{l}<input id={k} placeholder="-" readOnly value={f[k]} /></label>)}
           </div>}
         </div>}
         {pilihan[langkah] && <div id={'v-' + langkah}>
@@ -246,10 +246,6 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
             <label>Box ID<input id="boxid" placeholder="-" readOnly value={f.boxid} /></label>
             <label>Article<input id="artikel" placeholder="-" readOnly value={f.artikel} /></label>
           </div>}
-          <div className="auto">
-            {([['harga', 'Harga (Rp)'], ['total', 'Total (Rp)'], ['tonase', 'Tonase (ton)']] as const).map(([k, l]) =>
-              <label key={k}>{l}<input id={k} placeholder="–" readOnly value={f[k]} /></label>)}
-          </div>
         </>}
         {bad.includes(langkah) && sisa.some(w => w[0] === langkah) && <div className="err">ⓘ Wajib diisi</div>}
       </section>
