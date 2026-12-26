@@ -677,6 +677,11 @@ body.di-aplikasi:not(.satu-layar) .hero h1{display:none}
 @media screen and (max-width:720px){
   body:not(.satu-layar) #quality.kosong{order:0}
 }
+/* dashboard tanpa data */
+body.hampa .hero,body.hampa .toolbar,body.hampa #quality,body.hampa #fbar,body.hampa #ringkasBar,body.hampa #lompat{display:none!important}
+.state--kosong{max-width:420px;margin:48px auto;padding:32px 20px;text-align:center}
+.state--kosong b{display:block;font-size:17px;margin-bottom:6px}
+.state--kosong span{display:block;font-size:14px;line-height:1.5}
 </style>
 </head>
 
@@ -1936,10 +1941,12 @@ function render(){
   pillFilter();
   ringkasFilter();
   catatanKualitas();
+  // belum ada data sama sekali: sembunyikan alat (periode, ekspor, filter) yang tidak bisa dipakai
+  document.body.classList.toggle('hampa', !!(RAW.aplikasi && !RAW.rows.length));
 
   if (!rows.length) {
     document.getElementById('content').innerHTML =
-      RAW.aplikasi && !RAW.rows.length ? '<div class="state">Belum ada temuan.</div>' :
+      RAW.aplikasi && !RAW.rows.length ? '<div class="state state--kosong"><b>Belum ada temuan</b><span>Ringkasan dan grafik muncul setelah temuan pertama disimpan.</span></div>' :
       '<div class="state">Tidak ada data untuk kombinasi filter ini.<br>'
       + 'Coba longgarkan filter di panel kiri.</div>';
     return;
