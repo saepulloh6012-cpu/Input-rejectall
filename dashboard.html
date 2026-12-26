@@ -2840,6 +2840,19 @@ body:not(.satu-layar) svg text{font-size:14px}
 .eks__tabel td i{display:block;height:4px;margin-top:4px;border-radius:2px;background:#a9762a}
 @media(max-width:560px){.eks{padding:14px}.eks__angka>span,.eks__angka>em{font-size:14px}.eks__kepala{grid-template-columns:1fr 1fr;gap:10px}.eks__angka:last-child{grid-column:1/-1}.eks__angka b{font-size:28px}}
 </style>
+<style>
+/* Di dalam aplikasi sudah ada header: tidak perlu judul, info, dan menu loncat lagi */
+body.di-app :is(.lompat,.hero__title,.hero__stamp){display:none!important}
+body.di-app:not(.satu-layar) .hero{position:static;box-shadow:none;background:none;border:0}
+</style>
+<script>
+if (location.hash === '#app') {
+  document.body.classList.add('di-app');
+  // periode, Muat Ulang, dan Export pindah ke bawah isi supaya atas layar hanya satu header
+  var kepala = document.querySelector('.hero'), isi = document.getElementById('content');
+  if (kepala && isi && window.innerWidth < 900) isi.parentNode.insertBefore(kepala, isi.nextSibling);
+}
+</script>
 <dialog id="rinci" aria-labelledby="rinciJudul"></dialog>
 <script>
 /* ---- Klik angka, grafik, atau baris tabel untuk melihat item di baliknya ---- */
