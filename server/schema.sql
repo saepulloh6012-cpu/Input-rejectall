@@ -23,6 +23,12 @@ CREATE TABLE IF NOT EXISTS passwords (nama text PRIMARY KEY, hash text NOT NULL)
 -- sesi login bila tidak memakai Redis
 CREATE TABLE IF NOT EXISTS kv (k text NOT NULL, m text NOT NULL DEFAULT '', v text NOT NULL, expires_at timestamptz, PRIMARY KEY (k, m));
 
+-- pengaturan teknis (link dan kunci Apps Script): hanya dibaca server
+CREATE TABLE IF NOT EXISTS config (k text PRIMARY KEY, v jsonb NOT NULL);
+-- rev terakhir yang sudah tertulis di Google Sheet; rev > sheet_rev = masih menunggu
+ALTER TABLE records ADD COLUMN IF NOT EXISTS sheet_rev bigint NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS records_belum_sheet ON records (rev) WHERE rev > sheet_rev;
+
 -- Supabase membuka schema public lewat API publiknya. RLS tanpa policy menutup akses itu;
 -- server ini tetap bisa karena tersambung sebagai pemilik tabel.
 ALTER TABLE counter ENABLE ROW LEVEL SECURITY;
@@ -31,6 +37,7 @@ ALTER TABLE photos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE master ENABLE ROW LEVEL SECURITY;
 ALTER TABLE passwords ENABLE ROW LEVEL SECURITY;
 ALTER TABLE kv ENABLE ROW LEVEL SECURITY;
+ALTER TABLE config ENABLE ROW LEVEL SECURITY;
 
 -- Susunan kolom sheet rekap (sama dengan SHEET di web/src/domain.ts). Hanya baca: SELECT * FROM rekap_temuan;
 CREATE OR REPLACE VIEW rekap_temuan WITH (security_invoker = true) AS

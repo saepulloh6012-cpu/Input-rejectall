@@ -33,3 +33,16 @@ File statis; bisa ditaruh di hosting statis apa pun.
 - Mode online: perubahan masuk antrian (`outbox`), dikirim saat ada sinyal; yang diambil hanya perubahan sejak `rev` terakhir, tiap 30 detik.
 - Server: Node, PostgreSQL, Redis (sesi, batas percobaan sandi, cache). Peran dan plant diperiksa di server.
 - Bentrok (status sudah diubah orang lain, master diubah perangkat lain): server menang, pengguna diberi tahu.
+
+## Sambungan Google Sheet
+
+Supabase adalah sumber kebenaran (login, user, plant, temuan, master). Google Sheet adalah salinan rekap dan tempat mengedit master.
+
+| Bagian | Isi |
+|---|---|
+| Tabel `config` | `url` Web app dan `kunci` bersama. RLS aktif tanpa policy; hanya server yang membaca. |
+| `records.sheet_rev` | rev terakhir yang tertulis di sheet. `rev > sheet_rev` berarti masih menunggu. |
+| `server/src/sheet.js` | Mengirim per 50 baris dari view `rekap_temuan`. Dipanggil setelah tiap penulisan; gagal tidak membatalkan simpan. |
+| `apps-script/Code.gs` | Aksi `cek`, `simpan`, `ambil` (foto), `tulis` (upsert per `ID_Temuan`, hapus yang `Dihapus`), `master`. |
+
+API khusus peran Teknisi: `GET /teknis`, `PUT /teknis {url}` (hanya `https://script.google.com/…/exec`), `POST /teknis/kirim`, `GET /teknis/master`. Akun Teknisi bernama tetap, berhak setingkat Admin, sandinya diatur lewat `POST /password`. Link dari aplikasi mengalahkan env `DRIVE_SCRIPT_URL`.

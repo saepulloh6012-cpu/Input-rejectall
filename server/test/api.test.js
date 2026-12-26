@@ -4,7 +4,7 @@ import { createApp, kelompok, kelompokSql, pgConfig } from '../src/app.js';
 
 test('API: hak akses, alur validasi, sinkron, foto', async t => {
   const app = await createApp({ databaseUrl: process.env.DATABASE_URL, redisUrl: process.env.REDIS_URL, adminPassword: 'rahasia-admin' });
-  await app.pool.query('TRUNCATE photos, records, master, kv; DELETE FROM passwords WHERE nama<>\'Admin\'; UPDATE counter SET rev=0');
+  await app.pool.query('TRUNCATE photos, records, master, kv, config; DELETE FROM passwords WHERE nama<>\'Admin\'; UPDATE counter SET rev=0');
   await app.redis.flushDb?.();
   await new Promise(r => app.server.listen(0, r));
   t.after(() => app.close());
@@ -128,7 +128,20 @@ test('foto di Google Drive lewat Apps Script', async t => {
   const folder = { getId: () => 'F', getName: () => 'Foto Reject', getFilesByName: n => iter([...files.values()].filter(f => f.name === n)),
     createFile: blob => { const id = 'd' + (files.size + 1); const f = { ...blob, getId: () => id, getParents: () => iter([folder]), getBlob: () => ({ getBytes: () => blob.bytes }) }; files.set(id, f); return f; } };
   const luar = { getParents: () => iter([]) };
+  // SpreadsheetApp tiruan: tiap sheet adalah larik dua dimensi
+  const sheets = new Map();
+  const sheet = d => ({
+    getLastRow: () => d.length, getLastColumn: () => d[0]?.length || 0, deleteRow: n => d.splice(n - 1, 1),
+    getDataRange: () => ({ getValues: () => d }),
+    getRange: (r, c, nr, nc) => ({
+      getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => d[r - 1 + i]?.[c - 1 + j] ?? '')),
+      getFormulas: () => Array.from({ length: nr }, () => Array(nc).fill('')),
+      setValues: v => v.forEach((baris, i) => { d[r - 1 + i] ??= []; baris.forEach((x, j) => { d[r - 1 + i][c - 1 + j] = x; }); }),
+    }),
+  });
+  const buku = { getName: () => 'Rekap', getSheetByName: n => sheets.has(n) ? sheet(sheets.get(n)) : null, insertSheet: n => { sheets.set(n, []); return sheet(sheets.get(n)); } };
   const gs = vm.createContext({
+    SpreadsheetApp: { getActiveSpreadsheet: () => buku },
     DriveApp: { getFoldersByName: () => iter([folder]), createFolder: () => folder, getFileById: id => files.get(id) || luar },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Utilities: { base64Decode: s => Buffer.from(s, 'base64'), base64Encode: b => Buffer.from(b).toString('base64'), newBlob: (bytes, mime, name) => ({ bytes, mime, name }) },
@@ -145,7 +158,7 @@ test('foto di Google Drive lewat Apps Script', async t => {
   });
   await new Promise(r => script.listen(0, r));
   const app = await createApp({ databaseUrl: process.env.DATABASE_URL, redisUrl: process.env.REDIS_URL, adminPassword: 'rahasia-admin', driveUrl: `http://localhost:${script.address().port}`, driveKey: kunci });
-  await app.pool.query('TRUNCATE photos, records, master, kv; DELETE FROM passwords WHERE nama<>\'Admin\'');
+  await app.pool.query('TRUNCATE photos, records, master, kv, config; DELETE FROM passwords WHERE nama<>\'Admin\'');
   await app.redis.flushDb?.();
   await new Promise(r => app.server.listen(0, r));
   t.after(async () => { script.close(); await app.close(); });
@@ -166,8 +179,20 @@ test('foto di Google Drive lewat Apps Script', async t => {
   assert.deepEqual([row.bytes, row.drive_id], [null, 'd1']);
   assert.deepEqual(Buffer.from(await (await call('GET', '/records/uid-drive-001/photo')).arrayBuffer()), webp);
   assert.equal((await app.pool.query('SELECT "Gambar Pipa Reject" AS g FROM rekap_temuan')).rows[0].g, 'https://drive.google.com/file/d/d1/view');
-  // file di luar folder foto dan kunci salah ditolak
+  // inputan tertulis satu baris di sheet Data, link foto ikut diperbarui
+  const data = sheets.get('Data');
+  const sel = k => data[1][data[0].indexOf(k)];
+  assert.deepEqual([data.length, data[0].length, sel('Nama Item'), sel('Gambar Pipa Reject')], [2, 28, 'A', 'https://drive.google.com/file/d/d1/view']);
+  assert.equal(sel('Tanggal temuan').getFullYear(), 2026);
   const tanya = o => JSON.parse(gs.doPost({ postData: { contents: JSON.stringify(o) } }).s);
+  const tulis = (baris, hapus) => tanya({ kunci, aksi: 'tulis', kepala: ['ID_Temuan', 'Nama Item', 'Scan'], baris, hapus });
+  // kolom tambahan milik pengguna tidak tersentuh, teks tidak menjadi rumus
+  data[0].push('Catatan'); data[1][28] = 'punya saya';
+  tulis([[sel('ID_Temuan'), '=1+1', '00012'], ['X-1', 'B', '']]);
+  assert.deepEqual([data.length, sel('Nama Item'), sel('Scan'), data[1][28]], [3, "'=1+1", "'00012", 'punya saya']);
+  tulis([], ['X-1']);
+  assert.equal(data.length, 2);
+  // file di luar folder foto dan kunci salah ditolak
   assert.ok(tanya({ kunci, aksi: 'ambil', id: 'lain' }).error);
   assert.equal(tanya({ kunci: 'salah', aksi: 'cek' }).error, 'Kunci salah');
 });
@@ -185,7 +210,7 @@ test('pesan kesalahan menunjuk setelan yang salah', async () => {
 test('SPV per bagian hanya melihat dan mengubah bagiannya', async t => {
   const pg = (await import('pg')).default;
   const app = await createApp({ databaseUrl: process.env.DATABASE_URL, redisUrl: process.env.REDIS_URL, adminPassword: 'rahasia-admin' });
-  await app.pool.query('TRUNCATE photos, records, master, kv; DELETE FROM passwords WHERE nama<>\'Admin\'');
+  await app.pool.query('TRUNCATE photos, records, master, kv, config; DELETE FROM passwords WHERE nama<>\'Admin\'');
   await app.redis.flushDb?.();
   await new Promise(r => app.server.listen(0, r));
   t.after(() => app.close());
@@ -245,4 +270,65 @@ test('view rekap_temuan sama dengan kolom sheet', async () => {
     await c.query('ROLLBACK');
     await c.end();
   }
+});
+
+test('Teknisi: link Apps Script disimpan di database, inputan tertulis ke sheet', async t => {
+  const http = await import('node:http');
+  const terima = [];
+  let mati = false;
+  const gs = http.createServer(async (req, res) => {
+    let s = ''; for await (const c of req) s += c;
+    const b = JSON.parse(s); terima.push(b);
+    const out = mati ? { error: 'mati' }
+      : b.aksi === 'cek' ? { ok: true, sheet: 'Rekap' }
+        : b.aksi === 'master' ? { master: [['Jenis item'], ['Lok']], defect: [] }
+          : b.aksi === 'simpan' ? { id: 'file-1' } : { ok: true };
+    res.end(JSON.stringify(out));
+  });
+  await new Promise(r => gs.listen(0, r));
+  const gsUrl = `http://localhost:${gs.address().port}/exec`;
+  const app = await createApp({ databaseUrl: process.env.DATABASE_URL, adminPassword: 'rahasia-admin', polaScript: /^http:\/\/localhost:\d+\/exec$/ });
+  await app.pool.query("TRUNCATE photos, records, master, kv, config; DELETE FROM passwords WHERE nama<>'Admin'");
+  await new Promise(r => app.server.listen(0, r));
+  t.after(async () => { await app.close(); gs.close(); });
+  const base = `http://localhost:${app.server.address().port}`;
+  const call = async (token, method, path, body) => {
+    const res = await fetch(base + path, { method, body: body && JSON.stringify(body), headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    return { status: res.status, body: await res.json() };
+  };
+  const login = async (nama, password) => (await call(null, 'POST', '/login', { nama, password })).body.token;
+
+  const admin = await login('Admin', 'rahasia-admin');
+  const master = { plant: {}, defect: 'Produksi|Basah', users: 'Budi|PIC|Plant Cibitung' };
+  await call(admin, 'PUT', '/master', { master, version: 0 });
+  for (const nama of ['Budi', 'Teknisi']) assert.equal((await call(admin, 'POST', '/password', { nama, password: 'sandi-' + nama + '-1' })).status, 200);
+  const [budi, tek] = await Promise.all(['Budi', 'Teknisi'].map(n => login(n, `sandi-${n}-1`)));
+  // menyimpan master tidak membuang sandi Teknisi
+  await call(admin, 'PUT', '/master', { master, version: 1 });
+  assert.equal((await call(tek, 'GET', '/akun')).body.nama.includes('Teknisi'), true);
+  assert.equal((await call(admin, 'GET', '/teknis')).status, 403);
+  assert.equal((await call(budi, 'PUT', '/teknis', { url: gsUrl })).status, 403);
+
+  const rec = { uid: 'abcd1234-0000-0001', id: Date.now(), tgl: '2026-12-26', asal: 'Produksi', jenis: 'Pipa Standart', item: '=1+1', defect: 'Basah', kategori: 'K', qty: '2', harga: '1.500', total: '3.000', tonase: '0,01' };
+  assert.equal((await call(budi, 'POST', '/records', rec)).status, 200); // belum ada link: tetap tersimpan
+  let info = (await call(tek, 'GET', '/teknis')).body;
+  assert.deepEqual([info.url, info.menunggu, info.kunci.length >= 16], ['', 1, true]);
+  assert.equal((await call(tek, 'PUT', '/teknis', { url: 'http://jahat.example/exec' })).status, 400);
+  assert.equal((await call(tek, 'PUT', '/teknis', { url: gsUrl })).body.sheet, 'Rekap');
+  assert.equal(terima.at(-1).kunci, info.kunci);
+  assert.deepEqual((await call(tek, 'POST', '/teknis/kirim')).body, { terkirim: 1, sisa: 0 });
+  const tulis = terima.at(-1);
+  const sel = k => tulis.baris[0][tulis.kepala.indexOf(k)];
+  assert.deepEqual([tulis.kepala.length, sel('Nama Item'), sel('Harga'), sel('Total Harga'), sel('ID_Temuan')], [28, '=1+1', 1500, 3000, 'Pipa Standart-abcd1234']);
+
+  // script mati: input tetap diterima, menunggu, lalu terkirim saat hidup lagi
+  mati = true;
+  assert.equal((await call(budi, 'POST', '/records', { ...rec, uid: 'efgh5678-0000-0002' })).status, 200);
+  assert.equal((await call(tek, 'GET', '/teknis')).body.menunggu, 1);
+  mati = false;
+  assert.equal((await call(tek, 'POST', '/records/abcd1234-0000-0001/status', { status: 'Dihapus' })).status, 200);
+  assert.deepEqual(terima.at(-1).hapus, ['Pipa Standart-abcd1234']);
+  assert.equal(terima.at(-1).baris.length, 1);
+  assert.equal((await call(tek, 'GET', '/teknis')).body.menunggu, 0);
+  assert.deepEqual((await call(tek, 'GET', '/teknis/master')).body.item, [['Jenis item'], ['Lok']]);
 });

@@ -538,3 +538,8 @@ nav button{font-size:12px}
 }
 @keyframes geser{from{translate:32px 0;opacity:0}}
 @media(min-width:900px){#p1>.saring>*{width:auto;min-width:0;max-width:170px}}
+
+/* pengaturan teknis */
+.card.teknis { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.card.teknis p { margin: 0; }
+.card.teknis > a.add { display: block; text-align: center; text-decoration: none; }

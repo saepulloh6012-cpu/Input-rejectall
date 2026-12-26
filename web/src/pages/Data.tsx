@@ -2,7 +2,7 @@ import Aksi from './Aksi';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { backup, db, getPhoto, restore, type LocalRec } from '../db';
 import { unduhExcel } from '../excel';
-import { barisSheet, fmt, num, produk, SHEET, STATUS, toCsv, type Status, type User } from '../domain';
+import { kelola, barisSheet, fmt, num, produk, SHEET, STATUS, toCsv, type Status, type User } from '../domain';
 import { api, enqueue, ONLINE_MODE } from '../sync';
 import { hapusDummy, isDummy, isiDummy } from '../dummy';
 
@@ -73,7 +73,7 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
         </select>
         <select aria-label="Periode" value={periode} onChange={e => { setPeriode(+e.target.value); setHal(0); }}>{PERIODE.map((n, i) => <option key={n} value={i}>{n}</option>)}</select>
         <select aria-label="Produk" value={jenisProduk} onChange={e => { setProduk(e.target.value); setHal(0); }}><option value="">Pipa dan Fitting</option><option>Pipa</option><option>Fitting</option></select>
-        {(semuaPlant.length > 1 || user.peran === 'Admin' || user.peran === 'Manager') && <select aria-label="Saring plant" value={plant} onChange={e => { setPlant(e.target.value); setHal(0); }}><option value="">Semua plant</option>{semuaPlant.map(n => <option key={n}>{n}</option>)}</select>}
+        {(semuaPlant.length > 1 || kelola(user) || user.peran === 'Manager') && <select aria-label="Saring plant" value={plant} onChange={e => { setPlant(e.target.value); setHal(0); }}><option value="">Semua plant</option>{semuaPlant.map(n => <option key={n}>{n}</option>)}</select>}
         <button type="button" aria-pressed={semua} onClick={gantiKolom}>{semua ? 'Kolom ringkas' : 'Semua kolom'}</button>
         <button type="button" className="excel" disabled={!list.length} onClick={async () => {
           try { await unduhExcel(list, `temuan-reject-${jenisProduk || 'semua'}-${new Date().toLocaleDateString('sv')}.xlsx`.toLowerCase()); setXm(`${fmt(list.length)} baris diunduh ke Excel.`); }
@@ -125,7 +125,7 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
             : <button className="go" onClick={async () => { await isiDummy(contoh); onChanged(); }}>Isi data contoh</button>}
         </details>
       )}
-      {!ONLINE_MODE || user.peran === 'Admin' ? (
+      {!ONLINE_MODE || kelola(user) ? (
         <details>
           <summary>Cadangkan dan pulihkan data</summary>
           <p>Cadangan berisi master, temuan, dan foto di HP ini. Simpan sebelum pindah ke alamat web baru.</p>
@@ -241,7 +241,7 @@ function Rincian({ r, user, onChanged, tutup }: { r: LocalRec; user: User; onCha
   const [alasan, setAlasan] = useState('');
   const [wajib, setWajib] = useState(false);
   const busy = useRef(false);
-  const bisa = user.peran === 'Admin' && (r.status === 'Menunggu Admin' || r.status === 'Menunggu SPV');
+  const bisa = kelola(user) && (r.status === 'Menunggu Admin' || r.status === 'Menunggu SPV');
   async function ubah(status: Status, why = '') {
     if (busy.current) return;
     busy.current = true;
@@ -263,7 +263,7 @@ function Rincian({ r, user, onChanged, tutup }: { r: LocalRec; user: User; onCha
           <button type="button" className="ok" onClick={() => ubah('Tervalidasi')}>Validasi</button>
         </div>
       </>}
-      {(user.peran === 'SPV' || user.peran === 'Admin') && <Aksi r={r} user={user} onChanged={onChanged} />}
+      {(user.peran === 'SPV' || kelola(user)) && <Aksi r={r} user={user} onChanged={onChanged} />}
       <dl>{barisSheet(r).map((v, i) => (v ? <div key={SHEET[i]}><dt>{SHEET[i]}</dt><dd>{v}</dd></div> : null))}</dl>
       <div ref={ref}>{foto ? <img src={foto} alt="Bukti temuan" /> : <p>{r.hasFoto ? 'Foto belum termuat.' : 'Tidak ada foto.'}</p>}</div>
       {(r.log || []).map((x, i) => <p key={i}>{x}</p>)}

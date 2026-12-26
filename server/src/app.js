@@ -6,9 +6,14 @@ import { promisify } from 'node:util';
 import pg from 'pg';
 import { createClient } from 'redis';
 import { pgStore } from './store.js';
+import { kirimSheet } from './sheet.js';
 
 const scrypt = promisify(scryptCb);
 const PAGE = 500;
+/** Satu akun tetap untuk perbaikan, pemeliharaan, dan pengaturan teknis. Sandinya diatur Admin. */
+const TEKNISI = 'Teknisi';
+const kelola = u => u.peran === 'Admin' || u.peran === TEKNISI;
+const SCRIPT_URL = /^https:\/\/script\.google\.com\/(a\/macros\/[^/]+|macros)\/s\/[\w-]+\/exec$/;
 const TTL = 60 * 60 * 24 * 7;
 const FIELDS = ['tgl', 'asal', 'plant', 'pic', 'jenis', 'scan', 'boxid', 'artikel', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna', 'asalplant', 'nosj', 'tglkirim', 'tglsampai'];
 const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak', 'Dihapus'];
@@ -63,10 +68,10 @@ export const kelompokSql = (j, i) => `CASE WHEN ${j} IN ('Pipa Standart','Pipa R
 export function driveClient(url, kunci) {
   if (!url && !kunci) return null;
   need(url && kunci, 500, 'DRIVE_SCRIPT_URL dan DRIVE_SECRET harus diisi berdua');
-  return async body => {
+  return async (body, ms = 15000) => {
     let out;
-    try { out = await (await fetch(url, { method: 'POST', body: JSON.stringify({ kunci, ...body }), signal: AbortSignal.timeout(15000) })).json(); }
-    catch { out = { error: 'tidak menjawab. Periksa DRIVE_SCRIPT_URL dan akses "Anyone" pada deployment.' }; }
+    try { out = await (await fetch(url, { method: 'POST', body: JSON.stringify({ kunci, ...body }), signal: AbortSignal.timeout(ms) })).json(); }
+    catch { out = { error: 'tidak menjawab. Periksa link Apps Script dan akses "Anyone" pada deployment.' }; }
     // 424: foto tetap di antrian HP untuk dicoba lagi, tanpa menahan kiriman data lain
     need(!out.error, 424, 'Google Drive: ' + out.error);
     return out;
@@ -74,8 +79,8 @@ export function driveClient(url, kunci) {
 }
 
 /** migrate: true = jalankan schema.sql tiap start; 'sekali' = hanya bila database masih kosong (serverless). */
-export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', adminPassword, allowOrigin, migrate = true, poolSize = 10, driveUrl, driveKey }) {
-  const drive = driveClient(driveUrl, driveKey);
+export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', adminPassword, allowOrigin, migrate = true, poolSize = 10, driveUrl, driveKey, polaScript = SCRIPT_URL }) {
+  const driveEnv = driveClient(driveUrl, driveKey);
   // query_timeout (sisi klien) dipakai karena pooler Supabase tidak meneruskan statement_timeout
   const pool = new pg.Pool({ ...pgConfig(databaseUrl), max: poolSize, query_timeout: 10000 });
   pool.on('error', e => console.error('pg', e.message));
@@ -85,7 +90,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     redis.on('error', e => console.error('redis', e.message));
     await redis.connect();
   } else redis = pgStore(pool);
-  if (migrate === true || !(await pool.query("SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='photos' AND column_name='drive_id'")).rowCount) {
+  if (migrate === true || !(await pool.query("SELECT to_regclass('public.config') AS t")).rows[0].t) {
     const schema = await readFile(new URL('../schema.sql', import.meta.url), 'utf8');
     // satu transaksi + kunci: dua instance yang start bersamaan tidak saling tabrak
     await pool.query(`BEGIN; SELECT pg_advisory_xact_lock(727274); ${schema}; COMMIT;`);
@@ -96,6 +101,23 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       await pool.query('INSERT INTO passwords VALUES ($1,$2) ON CONFLICT DO NOTHING', [adminUser, await hash(adminPassword)]);
   }
 
+  const config = async k => (await pool.query('SELECT v FROM config WHERE k=$1', [k])).rows[0]?.v;
+  const simpanConfig = (k, v) => pool.query('INSERT INTO config VALUES ($1,$2) ON CONFLICT (k) DO UPDATE SET v=$2', [k, JSON.stringify(v)]);
+  /** Kunci bersama server dan Code.gs, dibuat sekali oleh server. */
+  async function kunciScript() {
+    await pool.query("INSERT INTO config VALUES ('kunci',$1) ON CONFLICT DO NOTHING", [JSON.stringify(randomBytes(24).toString('hex'))]);
+    return config('kunci');
+  }
+  /** Link yang disimpan Teknisi lebih diutamakan daripada env. */
+  async function script() {
+    const url = await config('url');
+    return url ? driveClient(url, await kunciScript()) : driveEnv;
+  }
+  /** Kirim setelah menulis. Gagal tidak membatalkan simpan: baris tetap menunggu dan ikut kiriman berikutnya. */
+  async function susul(ms) {
+    try { const s = await script(); if (s) await kirimSheet(pool, s, ms); }
+    catch (e) { console.error('sheet', e.message); }
+  }
   async function master() {
     const cached = await redis.get('master');
     if (cached) return JSON.parse(cached);
@@ -106,6 +128,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
   /** Peran selalu diambil dari master terbaru, jadi user yang dihapus langsung kehilangan akses. */
   async function findUser(nama) {
     if (nama === adminUser) return { nama, peran: 'Admin', plant: 'Plant Cibitung' };
+    if (nama === TEKNISI) return { nama, peran: TEKNISI, plant: 'Plant Cibitung' };
     const line = String((await master()).data?.users || '').split('\n').map(l => l.split('|').map(x => x.trim())).find(u => u[0] === nama);
     return line && ['PIC', 'SPV', 'SPV QA', 'Admin', 'Manager'].includes(line[1])
       ? { nama, peran: line[1], plant: line[2], bagian: ['PIC', 'SPV'].includes(line[1]) ? (line[3] || '').split(',').map(x => x.trim()).filter(Boolean) : [] } : null;
@@ -150,13 +173,14 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     const data = Object.fromEntries(FIELDS.map(k => [k, text(rec[k])]));
     Object.assign(data, { id: +rec.id || Date.now(), plant, log, alasan });
     for (const k of ['tgl', 'asal', 'plant', 'pic', 'jenis', 'item', 'defect', 'kategori']) need(data[k], 400, `Isian ${k} kosong`);
-    await write((c, rev) => c.query('INSERT INTO records VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (uid) DO NOTHING', [rec.uid, plant, oleh, status, rev, data]));
+    await write((c, rev) => c.query('INSERT INTO records (uid, plant, oleh, status, rev, data) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (uid) DO NOTHING', [rec.uid, plant, oleh, status, rev, data]));
   }
 
   const routes = [
     ['GET', /^\/health$/, async (req, _, url) => {
       await pool.query('SELECT 1');
       await redis.ping();
+      const drive = await script();
       // ?cek=drive ikut menguji sambungan ke Apps Script
       if (drive && url.searchParams.get('cek') === 'drive') await drive({ aksi: 'cek' });
       return { ok: true, foto: drive ? 'google-drive' : 'database' };
@@ -176,7 +200,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     ['POST', /^\/logout$/, async req => { await redis.del('session:' + (await auth(req)).token); return {}; }],
     ['POST', /^\/password$/, async req => {
       const admin = await auth(req);
-      need(admin.peran === 'Admin', 403, 'Khusus Admin');
+      need(kelola(admin), 403, 'Khusus Admin');
       const { nama, password } = await json(req, 2000);
       need(await findUser(nama), 400, 'User belum ada di server. Simpan daftar user dulu.');
       await simpanSandi(nama, password);
@@ -199,7 +223,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       return {};
     }],
     ['GET', /^\/akun$/, async req => {
-      need((await auth(req)).peran === 'Admin', 403, 'Khusus Admin');
+      need(kelola(await auth(req)), 403, 'Khusus Admin');
       return { nama: (await pool.query('SELECT nama FROM passwords')).rows.map(r => r.nama) };
     }],
     ['GET', /^\/master$/, async (req, _, url) => {
@@ -208,7 +232,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       return { version: m.version, master: +url.searchParams.get('have') === m.version ? null : m.data };
     }],
     ['PUT', /^\/master$/, async req => {
-      need((await auth(req)).peran === 'Admin', 403, 'Khusus Admin');
+      need(kelola(await auth(req)), 403, 'Khusus Admin');
       const { master: m, version } = await json(req, 2_000_000);
       need(m && typeof m.plant === 'object' && typeof m.defect === 'string', 400, 'Master tidak valid');
       const res = version
@@ -219,7 +243,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       // user yang dihapus: sandinya ikut dibuang, jadi nama yang sama tidak mewarisi sandi lama
       if (typeof m.users === 'string') {
         const nama = m.users.split('\n').map(l => l.split('|')[0].trim()).filter(Boolean);
-        const buang = await pool.query('DELETE FROM passwords WHERE nama <> $1 AND NOT (nama = ANY($2)) RETURNING nama', [adminUser, nama]);
+        const buang = await pool.query('DELETE FROM passwords WHERE nama <> $1 AND nama <> $3 AND NOT (nama = ANY($2)) RETURNING nama', [adminUser, nama, TEKNISI]);
         for (const r of buang.rows) await cabut(r.nama);
       }
       return { version: res.rows[0].version };
@@ -248,20 +272,22 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       need(u.peran === 'PIC', 403, 'Hanya PIC yang menginput temuan');
       const rec = await json(req);
       await insert({ ...rec, pic: u.nama }, { plant: u.plant, oleh: u.nama, status: 'Menunggu Admin', log: [], alasan: '' });
+      await susul();
       return {};
     }],
     ['POST', /^\/import$/, async req => {
-      need((await auth(req)).peran === 'Admin', 403, 'Khusus Admin');
+      need(kelola(await auth(req)), 403, 'Khusus Admin');
       const rec = await json(req);
       need(STATUS.includes(rec.status), 400, 'Status tidak valid');
       await insert(rec, { plant: text(rec.plant), oleh: text(rec.oleh || rec.pic), status: rec.status, log: Array.isArray(rec.log) ? rec.log.slice(0, 50).map(x => text(x)) : [], alasan: text(rec.alasan, 500) });
+      await susul();
       return {};
     }],
     ['POST', /^\/records\/([^/]+)\/status$/, async (req, [, uid]) => {
       const u = await auth(req);
       const { status, alasan } = await json(req, 2000);
       const hapus = status === 'Dihapus';
-      need(u.peran === 'Admin' || (u.peran === 'SPV' && hapus), 403, 'Peran ini tidak bisa memvalidasi');
+      need(kelola(u) || (u.peran === 'SPV' && hapus), 403, 'Peran ini tidak bisa memvalidasi');
       need(hapus || status === 'Ditolak' || status === 'Tervalidasi', 400, 'Status tidak valid');
       need(status !== 'Ditolak' || String(alasan || '').trim(), 400, 'Alasan wajib diisi');
       await write(async (c, rev) => {
@@ -272,11 +298,12 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
         const log = [...(r.data.log || []), `${u.nama}: ${status} (${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })})`];
         await c.query('UPDATE records SET status=$2, rev=$3, data=$4 WHERE uid=$1', [uid, status, rev, { ...r.data, log, alasan: text(alasan, 500) }]);
       });
+      await susul();
       return {};
     }],
     ['PUT', /^\/records\/([^/]+)$/, async (req, [, uid]) => {
       const u = await auth(req);
-      need(u.peran === 'SPV' || u.peran === 'Admin', 403, 'Peran ini tidak bisa mengedit');
+      need(u.peran === 'SPV' || kelola(u), 403, 'Peran ini tidak bisa mengedit');
       const rec = await json(req);
       await write(async (c, rev) => {
         const r = (await c.query('SELECT plant, oleh, status, data FROM records WHERE uid=$1 FOR UPDATE', [uid])).rows[0];
@@ -291,6 +318,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
         if (u.peran === 'SPV') data.alasan = '';
         await c.query('UPDATE records SET status=$2, rev=$3, data=$4 WHERE uid=$1', [uid, status, rev, data]);
       });
+      await susul();
       return {};
     }],
     ['PUT', /^\/records\/([^/]+)\/photo$/, async (req, [, uid]) => {
@@ -298,8 +326,9 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       const bytes = await body(req, 500_000);
       const mime = imageType(bytes);
       need(mime, 415, 'Foto harus JPEG, PNG, WebP, atau AVIF');
-      const boleh = r => need(r && (u.peran === 'Admin' || r.oleh === u.nama), 403, 'Tidak boleh mengubah foto ini');
+      const boleh = r => need(r && (kelola(u) || r.oleh === u.nama), 403, 'Tidak boleh mengubah foto ini');
       let driveId = null;
+      const drive = await script();
       if (drive) {
         // unggah di luar transaksi: Drive butuh beberapa detik dan tidak boleh menahan kunci counter
         const r = (await pool.query('SELECT r.oleh, p.uid AS foto FROM records r LEFT JOIN photos p USING (uid) WHERE uid=$1', [uid])).rows[0];
@@ -312,6 +341,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
         await c.query('INSERT INTO photos (uid, mime, bytes, drive_id) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [uid, mime, driveId ? null : bytes, driveId]);
         await c.query('UPDATE records SET rev=$2 WHERE uid=$1', [uid, rev]);
       });
+      await susul(3000); // unggah foto sudah memakan waktu; sisanya menyusul
       return {};
     }],
     ['GET', /^\/records\/([^/]+)\/photo$/, async (req, [, uid]) => {
@@ -319,10 +349,44 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       const r = (await pool.query('SELECT r.plant, r.oleh, r.data, p.mime, p.bytes, p.drive_id FROM records r JOIN photos p USING (uid) WHERE uid=$1', [uid])).rows[0];
       need(r && visible(u, r), 404, 'Foto tidak ada');
       if (r.drive_id) {
-        need(drive, 424, 'Foto ada di Google Drive, tetapi DRIVE_SCRIPT_URL belum diisi');
+        const drive = await script();
+        need(drive, 424, 'Foto ada di Google Drive, tetapi link Apps Script belum diisi');
         r.bytes = Buffer.from((await drive({ aksi: 'ambil', id: r.drive_id })).isi, 'base64');
       }
       return r;
+    }],
+    ['GET', /^\/teknis$/, async req => {
+      need((await auth(req)).peran === TEKNISI, 403, 'Khusus Teknisi');
+      const url = await config('url');
+      return {
+        url: url || '', kunci: await kunciScript(), sumber: url ? 'aplikasi' : driveEnv ? 'env' : '',
+        menunggu: +(await pool.query('SELECT count(*) FROM records WHERE rev > sheet_rev')).rows[0].count,
+      };
+    }],
+    ['PUT', /^\/teknis$/, async req => {
+      need((await auth(req)).peran === TEKNISI, 403, 'Khusus Teknisi');
+      const url = String((await json(req, 2000)).url || '').trim();
+      // hanya alamat Apps Script: server tidak boleh disuruh memanggil alamat lain
+      need(polaScript.test(url), 400, 'Link harus https://script.google.com/…/exec');
+      const cek = await driveClient(url, await kunciScript())({ aksi: 'cek' });
+      need(cek.sheet, 400, 'Script tidak tersambung ke Google Sheet. Buka lewat Sheet: Ekstensi → Apps Script, tempel script terbaru, lalu Deploy.');
+      const lama = await config('url');
+      await simpanConfig('url', url);
+      if (lama !== url) await pool.query('UPDATE records SET sheet_rev=0'); // sheet baru diisi dari awal
+      return { sheet: cek.sheet };
+    }],
+    ['POST', /^\/teknis\/kirim$/, async req => {
+      need((await auth(req)).peran === TEKNISI, 403, 'Khusus Teknisi');
+      const s = await script();
+      need(s, 400, 'Link Apps Script belum disimpan');
+      return kirimSheet(pool, s, 15000);
+    }],
+    ['GET', /^\/teknis\/master$/, async req => {
+      need((await auth(req)).peran === TEKNISI, 403, 'Khusus Teknisi');
+      const s = await script();
+      need(s, 400, 'Link Apps Script belum disimpan');
+      const { master: item, defect } = await s({ aksi: 'master' });
+      return { item, defect };
     }],
   ];
 

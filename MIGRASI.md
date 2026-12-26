@@ -1,5 +1,7 @@
 # Pindah ke Vercel + Supabase
 
+**Google Sheet:** setelah aplikasi online, sambungkan lewat akun **Teknisi** (Setting → Salin script → tempel link). `DRIVE_SCRIPT_URL` dan `DRIVE_SECRET` di bawah tidak wajib.
+
 **Cara termudah:** buka [halaman Siapkan migrasi](https://saepulloh6012-cpu.github.io/Input-rejectall/siapkan.html). Kunci, `Code.gs`, dan semua variabel Vercel dibuat otomatis. Langkah manualnya ada di bawah.
 
 Vercel menjalankan web dan API (`api/index.js`), Supabase menyimpan data, dan Google Drive menyimpan foto. Redis tidak diperlukan. Tabel dibuat otomatis, jadi tidak ada SQL yang perlu dijalankan. Semua langkah bisa dari browser HP.

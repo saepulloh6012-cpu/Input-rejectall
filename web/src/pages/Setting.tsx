@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { putKv } from '../db';
-import { BAGIAN, J, KELOMPOK, lines, P, plantList, ROLES, users, type Master, type User } from '../domain';
+import { BAGIAN, J, KELOMPOK, lines, P, plantList, ROLES, TEKNISI, users, type Master, type User } from '../domain';
 import { enqueue } from '../sync';
 import { bacaExcel, unduhTemplate } from '../excel';
 import { gabung, type Aturan } from '../impor';
+import Teknis from './Teknis';
 import { dariTabel, KELOMPOK_ITEM, keTabel, KOLOM_ITEM, lengkapiItem, sheetTabel, SUB_ITEM, subDari } from '../masterItem';
 
 const TAB = ['Jenis item', 'PIC', 'Coretan', 'Item', 'Defect', 'User', 'Rak'];
@@ -152,8 +153,8 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
     setTambah(false);
   };
 
-  async function simpan() {
-    const next = users(m).some(u => u.peran === 'Admin') ? m : { ...m, users: `${m.users}\nAdmin|Admin|${P[0]}` };
+  async function simpan(isi = m) {
+    const next = users(isi).some(u => u.peran === 'Admin') ? isi : { ...isi, users: `${isi.users}\nAdmin|Admin|${P[0]}` };
     try {
       await putKv('master', next);
       await enqueue({ t: 'master', by: user.nama });
@@ -164,6 +165,7 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
   return (
     <section id="p2">
       <div id="mf">
+        {user.peran === 'Teknisi' && <Teknis master={m} onMaster={async next => { setM(next); setVersi(v => v + 1); await simpan(next); }} />}
         <div className="pilihplant">
           <select className="pl" aria-label="Plant" value={plant} onChange={e => setPlant(e.target.value)}>{plantList(m).map(n => <option key={n}>{n}</option>)}</select>
           <button type="button" aria-expanded={tambah} onClick={() => setTambah(!tambah)}>{tambah ? 'Batal' : '+ Plant'}</button>
@@ -207,7 +209,7 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
             <div className="card sandi">
               <div className="ch"><b>Kata sandi user</b><small>Simpan perubahan user dulu, lalu atur sandinya (min. 8 karakter).</small></div>
               {tanpaSandi.length > 0 && <p className="err">Belum bisa masuk (belum ada sandi): {tanpaSandi.join(', ')}</p>}
-              <select aria-label="User" value={akun.nama} onChange={e => setAkun({ ...akun, nama: e.target.value })}><option value="">Pilih user</option>{users(master).map(u => <option key={u.nama} value={u.nama}>{u.nama}{tanpaSandi.includes(u.nama) ? ' (belum ada sandi)' : ''}</option>)}</select>
+              <select aria-label="User" value={akun.nama} onChange={e => setAkun({ ...akun, nama: e.target.value })}><option value="">Pilih user</option>{[...users(master).filter(u => u.nama !== TEKNISI.nama), TEKNISI].map(u => <option key={u.nama} value={u.nama}>{u.nama}{tanpaSandi.includes(u.nama) ? ' (belum ada sandi)' : ''}</option>)}</select>
               <input type="password" aria-label="Kata sandi baru" autoComplete="new-password" value={akun.password} onChange={e => setAkun({ ...akun, password: e.target.value })} />
               <button type="button" className="add" onClick={() => setPassword(akun.nama, akun.password).then(() => { setSm('Kata sandi disimpan.'); setAkun({ nama: '', password: '' }); cekAkun(); }, e => setSm((e as Error).message))}>Simpan sandi</button>
             </div>
@@ -233,7 +235,7 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
       )}
       <div className={'simpan' + (dirty ? ' ubah' : '')}>
         <p id="sm" role="status">{sm}</p>
-        <button type="button" className={'go' + (dirty ? ' dirty' : '')} id="save" onClick={simpan}>Simpan perubahan</button>
+        <button type="button" className={'go' + (dirty ? ' dirty' : '')} id="save" onClick={() => simpan()}>Simpan perubahan</button>
       </div>
     </section>
   );

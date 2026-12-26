@@ -15,3 +15,7 @@ Pada versi lama, data disimpan di `localStorage` perangkat, tanpa server, login,
 Tes: `python3 tests/smoke.py` dan `python3 tests/dashboard.py` (butuh Playwright dan Chromium).
 
 Dokumen lain: [ARCHITECTURE.md](ARCHITECTURE.md), [CHANGELOG.md](CHANGELOG.md), [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
+
+## Sambungan Google Sheet (mode online)
+
+Masuk sebagai **Teknisi** → Setting → salin script ke Google Sheet (Ekstensi → Apps Script) → Deploy → tempel link → Tes dan simpan. Inputan masuk ke sheet `Data`; master dibaca dari `Master` dan `Jenis_defect`.

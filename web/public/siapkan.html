@@ -42,16 +42,17 @@ button:disabled{opacity:.4}.warn{color:#a4341f;font-size:13px}.mut{color:#55615e
 </section>
 
 <section>
-<h2>3. Foto di Google Drive</h2>
+<h2>3. Google Sheet dan foto (boleh dilewati)</h2>
+<p class="mut">Lebih mudah diatur nanti di aplikasi: masuk sebagai <b>Teknisi</b>, buka Setting, salin script, tempel link. Langkah di bawah hanya bila ingin diatur lewat Vercel.</p>
 <ol>
 <li>Salin kode di bawah (kuncinya sudah terisi).</li>
-<li>Di script.google.com (mode "Situs desktop"): <b>New project</b>, ganti isi <code>Code.gs</code> dengan kode itu, <b>Save</b>.</li>
+<li>Buka Google Sheet rekap (mode "Situs desktop"): <b>Ekstensi → Apps Script</b>, ganti isi <code>Code.gs</code> dengan kode itu, <b>Save</b>.</li>
 <li>Pilih fungsi <code>siapkan</code> → <b>Run</b> → izinkan. Bila ada peringatan: <b>Advanced</b> → <b>Go to…</b></li>
 <li><b>Deploy → New deployment → Web app</b>. Execute as <b>Me</b>, Who has access <b>Anyone</b>. Salin URL berakhiran <code>/exec</code>.</li>
 </ol>
 <textarea id="gs" rows="5" readonly aria-label="Isi Code.gs">Memuat…</textarea>
 <button type="button" data-salin="gs">Salin kode</button>
-<a class="btn" href="https://script.google.com" target="_blank" rel="noopener">Buka Apps Script</a>
+<a class="btn" href="https://sheets.google.com" target="_blank" rel="noopener">Buka Google Sheet</a>
 <label for="exec">Web app URL (kosongkan bila foto disimpan di database)</label>
 <input id="exec" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
 <p class="warn" id="execmsg" role="status"></p>
@@ -77,7 +78,7 @@ button:disabled{opacity:.4}.warn{color:#a4341f;font-size:13px}.mut{color:#55615e
 <label for="app">Alamat Vercel Anda</label>
 <input id="app" autocomplete="off" placeholder="https://nama-project.vercel.app">
 <a class="btn" id="cek" target="_blank" rel="noopener">Cek sambungan</a>
-<p>Hasil yang benar: <code>"ok":true</code>. Lalu buka aplikasinya, masuk sebagai <b>Admin</b>, pulihkan cadangan, tekan <b>Unggah data lama di HP ini</b>, dan atur sandi user di <b>Setting → User</b>.</p>
+<p>Hasil yang benar: <code>"ok":true</code>. Lalu buka aplikasinya, masuk sebagai <b>Admin</b>, pulihkan cadangan, tekan <b>Unggah data lama di HP ini</b>, dan atur sandi user (termasuk <b>Teknisi</b>) di <b>Setting → User</b>.</p>
 </section>
 <p role="status" id="salinmsg" class="mut"></p>
 </main>

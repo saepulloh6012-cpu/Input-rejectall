@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { allRecords, db, getKv, getMaster, putKv } from './db';
-import { dalamBagian, users, type Role, type User } from './domain';
+import { dalamBagian, kelola, TEKNISI, users, type Role, type User } from './domain';
 import { api, importLocal, login, logout, ONLINE_MODE, sync, type Session } from './sync';
 import Input from './pages/Input';
 import { useUpdate } from './update';
@@ -11,7 +11,7 @@ const QA = lazy(() => import('./pages/QA'));
 const Setting = lazy(() => import('./pages/Setting'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 
-const BOLEH: Record<Role, number[]> = { PIC: [0, 1], SPV: [1, 3], 'SPV QA': [1, 3], Admin: [1, 2, 3], Manager: [3, 1] };
+const BOLEH: Record<Role, number[]> = { PIC: [0, 1], SPV: [1, 3], 'SPV QA': [1, 3], Admin: [1, 2, 3], Manager: [3, 1], Teknisi: [2, 1, 3] };
 const TABS = [
   ['Input', 'Input temuan', 'M12 5v14M5 12h14'],
   ['Data', 'Data temuan', 'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5'],
@@ -45,7 +45,7 @@ export default function App() {
   if (!master || !records || session === undefined || localName === undefined) return null;
   if (ONLINE_MODE && !session) return <Login onDone={() => { setTab(null); qc.invalidateQueries(); }} />;
 
-  const list = users(master);
+  const list = [...users(master).filter(u => u.nama !== TEKNISI.nama), TEKNISI];
   // peran, plant, dan bagian mengikuti master terbaru, bukan yang tersimpan saat login
   const user: User = session ? list.find(u => u.nama === session.nama) ?? session : list.find(u => u.nama === localName) ?? list[0];
   const boleh = BOLEH[user.peran] || [1];
@@ -91,7 +91,7 @@ export default function App() {
           </p>
         )}
         {notice && <button className="sync" onClick={async () => { await putKv('notice', ''); qc.invalidateQueries({ queryKey: ['notice'] }); }}>{notice} (tutup)</button>}
-        {session?.peran === 'Admin' && records.some(r => !r.remote && !r.uid.startsWith('dummy-')) && !pending && (
+        {session && kelola(session) && records.some(r => !r.remote && !r.uid.startsWith('dummy-')) && !pending && (
           <button className="go" onClick={async () => {
             try { setToast(`${await importLocal()} data lama diunggah.`); changed(); } catch (e) { setToast(`Unggah gagal: ${(e as Error).message}`); }
           }}>Unggah data lama di HP ini</button>

@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-26: Akun **Teknisi** (perbaikan dan pengaturan teknis). Link Apps Script disimpan di Supabase dan cukup ditempel di Setting; inputan otomatis tertulis ke sheet `Data`; master bisa diambil dari sheet `Master` dan `Jenis_defect`.
+
 - 2026-12-26: Dashboard Manager didesain ulang: tiga angka dan grafik, tiga sorotan, empat peringkat; analisa lengkap dibuka lewat tombol.
 
 - 2026-12-26: Dashboard di dalam aplikasi tidak lagi menumpuk header; periode dan tombol pindah ke bawah di HP.

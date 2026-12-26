@@ -7,7 +7,7 @@ export const ROLES = ['PIC', 'SPV', 'SPV QA', 'Admin', 'Manager'] as const;
 export const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak', 'Dihapus'] as const;
 export const K = ['tgl', 'asal', 'plant', 'pic', 'jenis', 'scan', 'boxid', 'artikel', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna', 'asalplant', 'nosj', 'tglkirim', 'tglsampai'] as const;
 
-export type Role = (typeof ROLES)[number];
+export type Role = (typeof ROLES)[number] | 'Teknisi';
 export type Status = (typeof STATUS)[number];
 export type Field = (typeof K)[number];
 export type Form = Record<Exclude<Field, 'defect'>, string> & { defect: string[] };
@@ -120,6 +120,10 @@ export const kategoriList = (m: Master, asal: string, jenis: string) =>
   asal === 'Antar Site' ? ['Antar Site']
     : asal === 'Produksi' ? [lines(m.kategori).map(l => cols(l)[0]).find(k => /produksi/i.test(k)) || 'Produksi'] // otomatis
     : [...new Set(lines(m.kategori).map(cols).filter(a => a[0] && (!a[1] || a[1] === 'Semua' || a[1] === jenis)).map(a => a[0]))];
+/** Akun tetap di luar daftar user: perbaikan, pemeliharaan, dan pengaturan teknis. */
+export const TEKNISI: User = { nama: 'Teknisi', peran: 'Teknisi', plant: P[0], bagian: [] };
+/** Hak setingkat Admin (sama dengan server). */
+export const kelola = (u: { peran: Role }) => u.peran === 'Admin' || u.peran === 'Teknisi';
 export const users = (m: Master): User[] => lines(m.users).map(l => {
   const [nama, peran, plant, bagian = ''] = cols(l);
   return { nama, peran: peran as Role, plant, bagian: peran === 'PIC' || peran === 'SPV' ? bagian.split(',').map(x => x.trim()).filter(Boolean) : [] };
