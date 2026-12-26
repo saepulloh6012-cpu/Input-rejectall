@@ -818,6 +818,7 @@ function buatPengalihProduk(){
 }
 
 function setProduk(nm){
+  if (nm === 'Fitting') delete FILTER.warna;
   PRODUK = nm;
   buatPengalihProduk();
   buatFilter();
@@ -933,6 +934,8 @@ function reload(force){
 }
 
 function onData(d){
+  // Fitting tidak punya reject Produksi: barisnya tidak ikut Dashboard (tetap ada di halaman Data)
+  d.rows = d.rows.filter(function (r){ return !(r.kel === 'Fitting' && r.asal === 'Produksi'); });
   RAW = d;
   document.getElementById('updated').textContent = 'Diperbarui ' + d.generatedAt;
   buatPengalihProduk();
@@ -1140,6 +1143,7 @@ function buatFilter(){
   });
 
   DIMS.forEach(function (d){
+    if (d.key === 'warna' && PRODUK === 'Fitting') return;   // fitting tanpa coretan
     var semuaNilai = nilaiUnik(basis, d.key);
     if (!semuaNilai.length) return;
 
@@ -1910,14 +1914,14 @@ function render(){
     + '</div>'
     + '<div class="grid grid--2">'
     +   kartu('Asal Reject', '', tabelPerWeek(rows, function (r){ return r.asal; }).html, '')
-    +   kartu('Warna Coretan', '', tabelPerWeek(rows, function (r){ return r.warna; }).html, '')
+    +   (PRODUK === 'Fitting' ? '' : kartu('Warna Coretan', '', tabelPerWeek(rows, function (r){ return r.warna; }).html, ''))
     + '</div>'
 
     /* tabel silang untuk penelusuran QA, seluruh periode yang sedang difilter */
-    + kartu('Jenis Defect per Warna Coretan',
+    + (PRODUK === 'Fitting' ? '' : kartu('Jenis Defect per Warna Coretan',
             'Seluruh periode yang sedang dilihat. Untuk menelusuri defect yang terkait '
             + 'coretan tertentu',
-            tabelSilangHtml(rows, kunciDefect, function (r){ return r.warna; }, 'Jenis Defect', 12), '')
+            tabelSilangHtml(rows, kunciDefect, function (r){ return r.warna; }, 'Jenis Defect', 12), ''))
     + '<div class="grid grid--2">'
     +   kartu('Jenis Defect per Asal Rak', 'Sepuluh rak dengan reject terbanyak',
               tabelSilangHtml(rows, function (r){ return r.rak; }, kunciDefect, 'Asal Rak', 10), '')
@@ -2592,8 +2596,9 @@ function urutkan(key){
 }
 function isiTabel(){
   var rows = barisTabel(), tampil = rows.slice(0, 300);
+  var fitting = PRODUK === 'Fitting';
   var h = '<table><thead><tr>';
-  KOLOM.forEach(function(c){
+  KOLOM.filter(function (c){ return !(fitting && c[0] === 'warna'); }).forEach(function(c){
     var angka = ['qty','kg','rp'].indexOf(c[0]) >= 0;
     h += '<th class="' + (angka ? 'is-num' : '') + '" onclick="urutkan(&quot;' + c[0] + '&quot;)">'
       +  (c[0] === 'qty' ? (sat() === 'BX' ? 'BX' : 'Btg') : c[1]) + (SORT.key === c[0] ? (SORT.dir === -1 ? ' &#8595;' : ' &#8593;') : '') + '</th>';
@@ -2605,7 +2610,7 @@ function isiTabel(){
       +  '<td>' + esc(r.pAsal === '(kosong)' ? '' : (r.pAsal || '')) + '</td>'
       +  '<td>' + esc(r.week) + '</td><td>' + esc(r.area) + '</td>'
       +  '<td>' + esc(r.asal) + '</td><td>' + esc(r.kat) + '</td><td>' + esc(r.defect) + '</td>'
-      +  '<td>' + esc(r.warna) + '</td><td>' + esc(r.item) + '</td><td>' + esc(r.pic) + '</td>'
+      +  (fitting ? '' : '<td>' + esc(r.warna) + '</td>') + '<td>' + esc(r.item) + '</td><td>' + esc(r.pic) + '</td>'
       +  '<td class="is-num">' + num(r.qty) + '</td><td class="is-num">' + num(r.kg, 1) + '</td>'
       +  '<td class="is-num">' + rupiah(r.rp) + '</td>'
       +  '<td><span class="badge badge--' + (r.valid ? 'ok' : 'warn') + '">'
