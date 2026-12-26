@@ -64,7 +64,7 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   const gantiKolom = () => { setSemua(!semua); setKolom({}); try { localStorage.setItem('kolom', semua ? 'ringkas' : 'semua'); } catch { /* tidak diingat */ } };
 
   return (
-    <section id="p1">
+    <section id="p1" className={records.length ? undefined : 'kosong'}>
       <p id="sum">{fmt(list.length)} temuan{user.peran === 'SPV' ? ' di ' + user.plant : ''}</p>
       <input id="q" type="search" placeholder="Cari item, Box ID, article number" aria-label="Cari temuan" value={text} onChange={e => setText(e.target.value)} />
       <div className="saring">
