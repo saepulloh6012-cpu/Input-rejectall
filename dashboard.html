@@ -983,7 +983,7 @@ function dataAplikasi(){
         var plant = window.name, minta_hasil;   // diisi aplikasi untuk SPV: hanya plant-nya, tanpa data contoh
         minta_hasil = minta.result.filter(function (r){ return r.status !== 'Dihapus'; });
         if (plant === '@qa') return ok(susunData(minta_hasil.filter(function (r){ return r.asal === 'Produksi'; })));   // SPV QA
-        if (plant) return ok(susunData(minta_hasil.filter(function (r){ return r.plant === plant; })));
+        if (plant && plant !== '@manager') return ok(susunData(minta_hasil.filter(function (r){ return r.plant === plant; })));
         ok(minta_hasil.length ? susunData(minta_hasil)
         // belum ada temuan: tampilkan contoh (hanya di layar, tidak disimpan)
         : Object.assign(dataContoh(), { aplikasi:true, kosong:true })); };
@@ -1144,6 +1144,7 @@ function buatFilter(){
   });
 
   DIMS.forEach(function (d){
+    if (window.name === '@manager' && !LENGKAP && d.key !== 'thn' && d.key !== 'bln') return;   // ringkasan: cukup Tahun dan Bulan
     if (d.key === 'asal' && window.name === '@qa') return;   // selalu Produksi
     if (d.key === 'warna' && PRODUK === 'Fitting') return;   // fitting tanpa coretan
     var semuaNilai = nilaiUnik(basis, d.key);
@@ -1800,7 +1801,7 @@ function layarPenuh(rows, years, banyakTahun) {
    3.6 PENYUSUNAN TAMPILAN
    ========================================================== */
 /* ---- Panel eksekutif: batang, tonase, dan rupiah sekaligus, tanpa pilihan satuan ---- */
-function eksekutif(rows){
+function eksekutif(rows, hanyaKartu){
   var seri = [
     { n:'Jumlah', c:'#213a37', get:function(r){ return r.qty; }, fmt:function(v){ return num(v); }, sat:sat() },
     { n:'Tonase', c:'#a9762a', get:function(r){ return r.kg; }, fmt:function(v){ return num(v / 1000, 2); }, sat:'ton' },
@@ -1820,7 +1821,7 @@ function eksekutif(rows){
   }).join('');
 
   var wadah = document.getElementById('content').clientWidth || window.innerWidth;
-  var W = Math.max(300, Math.min(1200, wadah - 40)), tinggi = 104, H = tinggi * 3 + 28;
+  var W = Math.max(300, Math.min(1200, wadah - 40)), tinggi = hanyaKartu ? 84 : 104, H = tinggi * 3 + 28;
   var kolom = (W - 8) / (label.length || 1), lebar = Math.min(48, kolom * 0.62);
   var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="group" aria-label="Jumlah, tonase, dan nilai per bulan">';
   seri.forEach(function(s, j){
@@ -1842,7 +1843,9 @@ function eksekutif(rows){
     if ((label.length - 1 - i) % lompati === 0) svg += '<text x="' + Math.min(4 + kolom * i + kolom / 2, W - 24) + '" y="' + (H - 8) + '" text-anchor="middle" fill="#44524f">' + esc(l) + '</text>';
   });
 
-  return '<div class="card eks"><div class="eks__kepala">' + angka + '</div>' + svg + '</svg></div>'
+  var kartuAngka = '<div class="card eks"><div class="eks__kepala">' + angka + '</div>' + svg + '</svg></div>';
+  if (hanyaKartu) return kartuAngka;
+  return kartuAngka
     + peringkat('10 Item Kerugian Terbesar', 'Item', rows, function(r){ return r.item; }, 10)
     + '<div class="grid grid--2">'
     +   peringkat('Per Plant', 'Plant', rows, function(r){ return r.plant; }, 50)
@@ -1900,6 +1903,30 @@ function dashboardQA(rows){
     + grafikTrenQA('Tren per Tahun', perThn);
 }
 
+/* ---- Dashboard Manager: ringkasan satu alur; analisa rinci dibuka bila perlu ---- */
+var LENGKAP = false;
+function dashboardManager(rows){
+  function sorot(judul, kunci){
+    var semua = total(rows, function(r){ return r.qty; });
+    var x = rekapKunci(rows, kunci).sort(function(a, b){ return b.q - a.q; })[0];
+    if (!x) return '';
+    return '<div class="card mgr__sorot"><span>' + judul + '</span><b>' + esc(x.k) + '</b><em>' + num(x.q) + ' ' + sat()
+      + (semua ? ', ' + num(x.q / semua * 100, 1) + '% dari total' : '') + '</em></div>';
+  }
+  return eksekutif(rows, true)
+    + '<div class="mgr__tiga">'
+    +   sorot('Item terbanyak', function(r){ return r.item; })
+    +   sorot('Defect terbanyak', kunciDefect)
+    +   sorot('Plant tertinggi', function(r){ return r.plant; })
+    + '</div>'
+    + '<div class="grid grid--2">'
+    +   peringkat('5 Item Kerugian Terbesar', 'Item', rows, function(r){ return r.item; }, 5)
+    +   peringkat('5 Defect Utama', 'Defect', rows, kunciDefect, 5)
+    +   peringkat('Per Plant', 'Plant', rows, function(r){ return r.plant; }, 20)
+    +   peringkat('Asal Reject', 'Asal', rows, function(r){ return r.asal; }, 8)
+    + '</div>';
+}
+
 function render(){
   var rows = terpilih(), years = RAW.years || [], banyakTahun = years.length > 1;
 
@@ -1924,11 +1951,22 @@ function render(){
     return;
   }
 
+  var manajer = window.name === '@manager';
+  document.body.classList.toggle('manajer', manajer && !LENGKAP);
+  var tukar = manajer ? '<button type="button" class="btn mgr__tukar" onclick="LENGKAP=!LENGKAP;buatFilter();render();scrollTo(0,0)">'
+    + (LENGKAP ? 'Kembali ke ringkasan' : 'Lihat analisa lengkap') + '</button>' : '';
+  if (manajer && !LENGKAP && !SATU_LAYAR) {
+    daftarLompat([]);
+    document.getElementById('content').innerHTML = dashboardManager(rows) + tukar;
+    return;
+  }
+
   if (SATU_LAYAR) {
     document.getElementById('content').innerHTML = layarPenuh(rows, years, banyakTahun);
     return;
   }
 
+  if (tukar) setTimeout(function(){ document.getElementById('content').insertAdjacentHTML('afterbegin', tukar); });
   var adaPlant = daftarPlant().length > 1 && PLANT === 'semua';
   var lompat = [['ringkasan', 'Ringkasan']];
   if (adaPlant) lompat.push(['plant', 'Plant']);
@@ -2850,9 +2888,24 @@ if (location.hash === '#app') {
   document.body.classList.add('di-app');
   // periode, Muat Ulang, dan Export pindah ke bawah isi supaya atas layar hanya satu header
   var kepala = document.querySelector('.hero'), isi = document.getElementById('content');
-  if (kepala && isi && window.innerWidth < 900) isi.parentNode.insertBefore(kepala, isi.nextSibling);
+  if (kepala && isi && window.parent.innerWidth < 900) isi.parentNode.insertBefore(kepala, isi.nextSibling);
 }
 </script>
+<style>
+/* Manager: ringkas, lapang, mudah dipindai */
+body.manajer .toolbar{position:static}
+body.manajer .alert{display:none}
+body.manajer #content{display:flex;flex-direction:column;gap:16px;max-width:1200px;margin:0 auto}
+body.manajer #content>*,body.manajer .grid>.card{margin:0}
+body.manajer .grid--2{gap:16px;align-items:start}
+.mgr__tiga{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.mgr__sorot{margin:0;padding:16px 18px;min-width:0}
+.mgr__sorot span{display:block;font-size:13px;color:#44524f}
+.mgr__sorot b{display:block;margin:6px 0 4px;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
+.mgr__sorot em{font-style:normal;font-size:14px;color:#44524f}
+.mgr__tukar{align-self:center;min-height:48px;padding:0 24px;font-weight:600;margin:0 0 12px}
+@media(max-width:760px){.mgr__tiga{grid-template-columns:1fr;gap:8px}body.manajer #content{gap:12px}}
+</style>
 <dialog id="rinci" aria-labelledby="rinciJudul"></dialog>
 <script>
 /* ---- Klik angka, grafik, atau baris tabel untuk melihat item di baliknya ---- */
