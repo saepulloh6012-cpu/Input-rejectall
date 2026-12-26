@@ -528,3 +528,13 @@ nav button{font-size:12px}
   #p2 .itemtabel .tr label input,#p2 .itemtabel .tr label select{margin-top:4px}
   #p2 .itemtabel .tr .del{grid-column:13;grid-row:1;align-self:end}
 }
+/* ===== Desktop: rincian sebagai panel samping, cari dan saringan sebaris ===== */
+@media(min-width:900px){
+  #p1{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#p1>*{flex:1 1 100%;min-width:0}#p1>#sum{display:none}
+  #p1>#q{flex:1 1 240px;max-width:320px;margin:0}#p1>.saring{flex:999 1 0;margin:0;justify-content:flex-end;flex-wrap:wrap}
+  dialog.detail{margin:0 0 0 auto;height:100dvh;max-height:100dvh;width:440px;border:0;border-left:1px solid var(--line);border-radius:0;padding:20px 24px;box-shadow:-24px 0 48px -24px #10201d40}
+  dialog.detail::backdrop{background:#10201d33}
+  dialog.detail[open]{animation:geser 260ms cubic-bezier(.22,1,.36,1)}
+}
+@keyframes geser{from{translate:32px 0;opacity:0}}
+@media(min-width:900px){#p1>.saring>*{width:auto;min-width:0;max-width:170px}}
