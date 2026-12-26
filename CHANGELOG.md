@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-26: Dashboard SPV QA: hanya reject asal Produksi (warna coretan, top 10 item, tren per week, bulan, tahun).
+
 - 2026-12-26: Dashboard Fitting tidak menampilkan reject Produksi dan warna coretan.
 
 - 2026-12-26: Desktop: rincian data jadi panel samping; cari dan saringan sebaris.

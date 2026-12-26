@@ -11,7 +11,7 @@ const QA = lazy(() => import('./pages/QA'));
 const Setting = lazy(() => import('./pages/Setting'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 
-const BOLEH: Record<Role, number[]> = { PIC: [0, 1], SPV: [1, 3], 'SPV QA': [1], Admin: [1, 2, 3], Manager: [3, 1] };
+const BOLEH: Record<Role, number[]> = { PIC: [0, 1], SPV: [1, 3], 'SPV QA': [1, 3], Admin: [1, 2, 3], Manager: [3, 1] };
 const TABS = [
   ['Input', 'Input temuan', 'M12 5v14M5 12h14'],
   ['Data', 'Data temuan', 'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5'],
@@ -107,7 +107,7 @@ export default function App() {
               {i === 2 && <Setting master={master} user={user} onSaved={changed}
                 setPassword={session ? (nama, password) => api('/password', { method: 'POST', body: JSON.stringify({ nama, password }) }) : undefined}
                 akunAda={session ? async () => (await (await api('/akun')).json()).nama : undefined} />}
-              {i === 3 && <Dashboard records={user.peran === 'SPV' ? records.filter(r => dalamBagian(user, r)) : records} plant={user.peran === 'SPV' ? user.plant : ''} aktif={aktif === 3} />}
+              {i === 3 && <Dashboard key={user.nama} records={user.peran === 'SPV' ? records.filter(r => dalamBagian(user, r)) : records} plant={user.peran === 'SPV' ? user.plant : user.peran === 'SPV QA' ? '@qa' : ''} aktif={aktif === 3} />}
             </Suspense>
           </div>
         ))}

@@ -982,6 +982,7 @@ function dataAplikasi(){
       minta.onsuccess = function (){ db.close();
         var plant = window.name, minta_hasil;   // diisi aplikasi untuk SPV: hanya plant-nya, tanpa data contoh
         minta_hasil = minta.result.filter(function (r){ return r.status !== 'Dihapus'; });
+        if (plant === '@qa') return ok(susunData(minta_hasil.filter(function (r){ return r.asal === 'Produksi'; })));   // SPV QA
         if (plant) return ok(susunData(minta_hasil.filter(function (r){ return r.plant === plant; })));
         ok(minta_hasil.length ? susunData(minta_hasil)
         // belum ada temuan: tampilkan contoh (hanya di layar, tidak disimpan)
@@ -1143,6 +1144,7 @@ function buatFilter(){
   });
 
   DIMS.forEach(function (d){
+    if (d.key === 'asal' && window.name === '@qa') return;   // selalu Produksi
     if (d.key === 'warna' && PRODUK === 'Fitting') return;   // fitting tanpa coretan
     var semuaNilai = nilaiUnik(basis, d.key);
     if (!semuaNilai.length) return;
@@ -1859,6 +1861,45 @@ function peringkat(judul, kepala, rows, kunci, maksBaris){
       }).join('') + '</tbody></table></div>', '');
 }
 
+/* ---- Dashboard SPV QA: hanya reject Produksi (coretan, top item, tren week, bulan, tahun) ---- */
+function grafikTrenQA(judul, data){
+  var maks = Math.max.apply(null, data.map(function(d){ return d.v; }).concat([1]));
+  var wadah = document.getElementById('content').clientWidth || window.innerWidth;
+  var W = Math.max(300, Math.min(1200, wadah - 40)), H = 180, kolom = W / (data.length || 1), lebar = Math.min(56, kolom * 0.62);
+  var lompati = Math.ceil(64 / kolom);
+  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="group" aria-label="' + judul + '">';
+  data.forEach(function(d, i){
+    var h = d.v ? Math.max(2, d.v / maks * 120) : 0, cx = kolom * i + kolom / 2;
+    svg += '<rect x="' + (cx - lebar / 2) + '" y="' + (150 - h) + '" width="' + lebar + '" height="' + h + '" rx="3" fill="#213a37"><title>'
+      + esc(d.cari) + ': ' + num(d.v) + '</title></rect>'
+      + '<text x="' + cx + '" y="' + (144 - h) + '" text-anchor="middle" fill="#15211f">' + num(d.v) + '</text>';
+    if ((data.length - 1 - i) % lompati === 0) svg += '<text x="' + Math.min(cx, W - 30) + '" y="172" text-anchor="middle" fill="#44524f">' + esc(d.label) + '</text>';
+  });
+  return kartu(judul, '', svg + '</svg>', '');
+}
+function dashboardQA(rows){
+  var minggu = {}, tahun = {};
+  rows.forEach(function(r){
+    var bulan = BLN[r.bln] + " '" + String(r.thn).slice(2);
+    var k = r.thn * 1000 + r.bln * 10 + (+String(r.week).replace(/\D/g, '') || 0);
+    var w = minggu[k] || (minggu[k] = { label:String(r.week).replace('Week ', 'W') + ' ' + BLN[r.bln], cari:r.week + ' \u2014 ' + bulan, v:0 });
+    w.v += +r.qty || 0;
+    tahun[r.thn] = (tahun[r.thn] || 0) + (+r.qty || 0);
+  });
+  var perMinggu = Object.keys(minggu).sort(function(a, b){ return a - b; }).slice(-12).map(function(k){ return minggu[k]; });
+  var bulanan = perBulan(rows, function(r){ return r.qty; });
+  var perBln = bulanan.labels.map(function(l, i){ return { label:l, cari:l, v:bulanan.vals[i] || 0 }; }).slice(-12);
+  var perThn = Object.keys(tahun).sort().map(function(y){ return { label:y, cari:y, v:tahun[y] }; });
+  return '<div class="card"><p style="margin:0">Reject asal Produksi: <b style="font-size:28px">' + num(total(rows, function(r){ return r.qty; })) + '</b> ' + sat() + '</p></div>'
+    + '<div class="grid grid--2">'
+    +   peringkat('Warna Coretan', 'Coretan', rows, function(r){ return r.warna; }, 10)
+    +   peringkat('Top 10 Item', 'Item', rows, function(r){ return r.item; }, 10)
+    + '</div>'
+    + grafikTrenQA('Tren per Week', perMinggu)
+    + grafikTrenQA('Tren per Bulan', perBln)
+    + grafikTrenQA('Tren per Tahun', perThn);
+}
+
 function render(){
   var rows = terpilih(), years = RAW.years || [], banyakTahun = years.length > 1;
 
@@ -1874,6 +1915,12 @@ function render(){
       RAW.aplikasi && !RAW.rows.length ? '<div class="state">Belum ada temuan.</div>' :
       '<div class="state">Tidak ada data untuk kombinasi filter ini.<br>'
       + 'Coba longgarkan filter di panel kiri.</div>';
+    return;
+  }
+
+  if (window.name === '@qa') {
+    daftarLompat([]);
+    document.getElementById('content').innerHTML = dashboardQA(rows);
     return;
   }
 
@@ -2802,6 +2849,7 @@ body:not(.satu-layar) svg text{font-size:14px}
     var m = k.match(/^([A-Z][a-z]{2}) '(\d\d)$/), n = k.match(/^(\d{4}) ([A-Z][a-z]{2})$/);
     if (m) return r.bln === BLN.indexOf(m[1]) && r.thn % 100 === +m[2];
     if (n) return r.thn === +n[1] && r.bln === BLN.indexOf(n[2]);
+    if (/^20\d\d$/.test(k)) return r.thn === +k;
     return kunciDefect(r).indexOf(k) >= 0 || ['item','plant','asal','kat','warna','rak','week','defect']
       .some(function(d){ return String(r[d] || '(kosong)') === k; });
   }
