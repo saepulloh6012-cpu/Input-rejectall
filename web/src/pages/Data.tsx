@@ -2,13 +2,13 @@ import Aksi from './Aksi';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { backup, db, getPhoto, restore, type LocalRec } from '../db';
 import { unduhExcel } from '../excel';
-import { kelola, barisSheet, fmt, num, produk, SHEET, STATUS, toCsv, type Status, type User } from '../domain';
+import { kelola, barisSheet, fmt, produk, SHEET, STATUS, toCsv, type Status, type User } from '../domain';
+import { banding, keTsv, KOLOM, kolom, lolos, nilaiBaris, ringkasan, RINGKAS, type Saring } from '../kolom';
+import Tabel, { type Urut } from './Tabel';
 import { api, enqueue, ONLINE_MODE } from '../sync';
 import { hapusDummy, isDummy, isiDummy } from '../dummy';
 
 const PERIODE = ['Semua waktu', '7 hari terakhir', '30 hari terakhir', 'Bulan ini'];
-type Urut = { k: keyof LocalRec; arah: 1 | -1 };
-const angka = ['qty', 'total', 'tonase'];
 /** Tanggal lokal paling awal untuk periode yang dipilih. */
 function sejak(p: number) {
   if (!p) return '';
@@ -16,6 +16,22 @@ function sejak(p: number) {
   const d = p === 3 ? new Date(n.getFullYear(), n.getMonth(), 1) : new Date(n.getFullYear(), n.getMonth(), n.getDate() - (p === 1 ? 6 : 29));
   return new Date(+d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 }
+/** Kolom yang dipilih diingat di perangkat ini. */
+function kolomAwal(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem('kolomTampak') || 'null');
+    const ada = Array.isArray(v) ? v.filter(x => KOLOM.some(k => k.id === x)) : [];
+    return ada.length ? ada : RINGKAS;
+  } catch { return RINGKAS; }
+}
+const lencana = (s: string) => <span className={'badge s' + s.replace(/ /g, '')}>{s}</span>;
+/** Ubah status satu temuan, tercatat di riwayat dan antrean kirim. */
+async function ubahStatus(r: LocalRec, user: User, status: Status, alasan = '') {
+  const log = [...(r.log || []), `${user.nama}: ${status} (${new Date().toLocaleString('id-ID')})`];
+  await (await db).put('records', { ...r, status, alasan, log });
+  await enqueue({ t: 'status', by: user.nama, uid: r.uid, status, alasan });
+}
+const menunggu = (r: LocalRec) => r.status === 'Menunggu Admin' || r.status === 'Menunggu SPV';
 type Props = { records: LocalRec[]; user: User; onChanged: () => void; onInput: () => void };
 
 export default function Data({ records, user, onChanged, onInput }: Props) {
@@ -28,10 +44,19 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   const [plant, setPlant] = useState('');
   const [jenisProduk, setProduk] = useState('');
   const [xm, setXm] = useState('');
-  const [urut, setUrut] = useState<Urut>({ k: 'tgl', arah: -1 });
+  const [urut, setUrut] = useState<Urut>({ k: 'Tanggal temuan', arah: -1 });
   const [contoh, setContoh] = useState(150);
-  const [kolom, setKolom] = useState<Record<number, string>>({}); // filter per kolom di tabel, seperti Excel
-  const kolomTunda = useDeferredValue(kolom);
+  const [saring, setSaring] = useState<Saring>({}); // filter per kolom di kepala tabel, seperti Excel
+  const [pilih, setPilih] = useState(() => new Set<string>());
+  const [yakin, setYakin] = useState(false);
+  const [tampakId, setTampakId] = useState(kolomAwal);
+  const tampak = useMemo(() => KOLOM.filter(k => tampakId.includes(k.id)).sort((a, b) => tampakId.indexOf(a.id) - tampakId.indexOf(b.id)), [tampakId]);
+  const gantiTampak = (id: string[]) => {
+    // urutan mengikuti susunan ringkas lalu susunan sheet
+    const rapi = [...RINGKAS.filter(x => id.includes(x)), ...KOLOM.map(k => k.id).filter(x => id.includes(x) && !RINGKAS.includes(x))];
+    setTampakId(rapi);
+    try { localStorage.setItem('kolomTampak', JSON.stringify(rapi)); } catch { /* tidak diingat */ }
+  };
   const [csv, setCsv] = useState(false);
   const [cm, setCm] = useState('');
   const [rm, setRm] = useState('');
@@ -42,26 +67,39 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
     return records.filter(r => r.tgl >= mulai && (!plant || r.plant === plant) && (!jenisProduk || produk(r) === jenisProduk)
       && [r.item, r.boxid, r.artikel, r.plant, r.defect, r.oleh, r.pic].join(' ').toLowerCase().includes(deferred));
   }, [records, periode, plant, jenisProduk, deferred]);
+  const perStatus = useMemo(() => dasar.filter(r => filter === 'Semua' || r.status === filter), [dasar, filter]);
   const list = useMemo(() => {
-    const { k, arah } = urut;
-    const syarat = Object.entries(kolomTunda).filter(x => x[1].trim()).map(([i, v]) => [+i, v.trim().toLowerCase()] as const);
-    const cocok = (r: LocalRec) => { if (!syarat.length) return true; const b = [...barisSheet(r), r.status]; return syarat.every(([i, v]) => b[i].toLowerCase().includes(v)); };
-    return dasar.filter(r => (filter === 'Semua' || r.status === filter) && cocok(r)).sort((a, b) =>
-      arah * (angka.includes(k) ? num(a[k]) - num(b[k]) : String(a[k] ?? '').localeCompare(String(b[k] ?? ''), 'id')) || b.id - a.id);
-  }, [dasar, filter, urut, kolomTunda]);
+    const k = kolom(urut.k);
+    return [...lolos(perStatus, saring) as LocalRec[]].sort((a, b) => urut.arah * banding(k, nilaiBaris(a)[k.i], nilaiBaris(b)[k.i]) || b.id - a.id);
+  }, [perStatus, saring, urut]);
+  const dipilih = useMemo(() => list.filter(r => pilih.has(r.uid)), [list, pilih]);
+  const bisaValidasi = kelola(user) ? dipilih.filter(menunggu) : [];
+  const jumlahPilih = ringkasan(dipilih);
   const jumlah = useMemo(() => dasar.reduce((n, r) => { n[r.status] = (n[r.status] || 0) + 1; return n; }, {} as Record<string, number>), [dasar]);
   const semuaPlant = useMemo(() => [...new Set(records.map(r => r.plant))].sort(), [records]);
   const halaman = Math.max(1, Math.ceil(list.length / ukuran));
   const p = Math.min(hal, halaman - 1);
   const tampil = list.slice(p * ukuran, (p + 1) * ukuran);
   const pindah = (ke: number) => { setHal(ke); document.getElementById('list')?.scrollIntoView({ block: 'start' }); };
-  const urutkan = (k: keyof LocalRec) => { setUrut(u => ({ k, arah: u.k === k ? (u.arah === 1 ? -1 : 1) : angka.includes(k) || k === 'tgl' ? -1 : 1 })); setHal(0); };
   const csvText = useMemo(() => (csv ? toCsv(list) : ''), [csv, list]);
-  const disaring = filter !== 'Semua' || !!kc || !!periode || !!plant || !!jenisProduk || Object.values(kolom).some(Boolean);
+  const disaring = filter !== 'Semua' || !!kc || !!periode || !!plant || !!jenisProduk || !!Object.keys(saring).length;
   const [buka, setBuka] = useState(''); // uid baris yang rinciannya dibuka
   const terpilih = records.find(r => r.uid === buka);
-  const [semua, setSemua] = useState(() => { try { return localStorage.getItem('kolom') === 'semua'; } catch { return false; } });
-  const gantiKolom = () => { setSemua(!semua); setKolom({}); try { localStorage.setItem('kolom', semua ? 'ringkas' : 'semua'); } catch { /* tidak diingat */ } };
+  const unduh = async (rows: LocalRec[]) => {
+    try { await unduhExcel(rows, `temuan-reject-${jenisProduk || 'semua'}-${new Date().toLocaleDateString('sv')}.xlsx`.toLowerCase()); setXm(`${fmt(rows.length)} baris diunduh ke Excel.`); }
+    catch { setXm('Gagal membuat file Excel.'); }
+  };
+  const salin = async () => {
+    try { await navigator.clipboard.writeText(keTsv(dipilih, tampak)); setXm(`${fmt(dipilih.length)} baris disalin. Tempel di Excel atau Google Sheet.`); }
+    catch { setXm('Tidak bisa menyalin di browser ini.'); }
+  };
+  const validasi = async () => {
+    for (const r of bisaValidasi) await ubahStatus(r, user, 'Tervalidasi');
+    setXm(`${fmt(bisaValidasi.length)} temuan divalidasi.`);
+    setYakin(false);
+    setPilih(new Set());
+    onChanged();
+  };
 
   return (
     <section id="p1" className={records.length ? undefined : 'kosong'}>
@@ -74,15 +112,12 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
         <select aria-label="Periode" value={periode} onChange={e => { setPeriode(+e.target.value); setHal(0); }}>{PERIODE.map((n, i) => <option key={n} value={i}>{n}</option>)}</select>
         <select aria-label="Produk" value={jenisProduk} onChange={e => { setProduk(e.target.value); setHal(0); }}><option value="">Pipa dan Fitting</option><option>Pipa</option><option>Fitting</option></select>
         {(semuaPlant.length > 1 || kelola(user) || user.peran === 'Manager') && <select aria-label="Saring plant" value={plant} onChange={e => { setPlant(e.target.value); setHal(0); }}><option value="">Semua plant</option>{semuaPlant.map(n => <option key={n}>{n}</option>)}</select>}
-        <button type="button" aria-pressed={semua} onClick={gantiKolom}>{semua ? 'Kolom ringkas' : 'Semua kolom'}</button>
-        <button type="button" className="excel" disabled={!list.length} onClick={async () => {
-          try { await unduhExcel(list, `temuan-reject-${jenisProduk || 'semua'}-${new Date().toLocaleDateString('sv')}.xlsx`.toLowerCase()); setXm(`${fmt(list.length)} baris diunduh ke Excel.`); }
-          catch { setXm('Gagal membuat file Excel.'); }
-        }}>Unduh Excel</button>
+        <button type="button" className="excel" disabled={!list.length} onClick={() => unduh(list)}>Unduh Excel</button>
       </div>
       {xm && <p role="status" className="note">{xm}</p>}
       <div id="list">
-        <Tabel penuhKolom={semua} rows={tampil} semua={list} awal={p * ukuran} urut={urut} onUrut={urutkan} kolom={kolom} onKolom={k => { setKolom(k); setHal(0); }} onBuka={setBuka} />
+        <Tabel rows={tampil} semua={list} dasar={perStatus} awal={p * ukuran} urut={urut} onUrut={u => { setUrut(u); setHal(0); }} saring={saring} onSaring={v => { setSaring(v); setHal(0); }}
+          pilih={pilih} onPilih={v => { setPilih(v); setYakin(false); }} onBuka={setBuka} tampak={tampak} onTampak={gantiTampak} />
         {list.length > 25 && (
           <div className="hal" role="navigation" aria-label="Halaman">
             <button disabled={!p} onClick={() => pindah(p - 1)}>Sebelumnya</button>
@@ -99,7 +134,18 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
           </div>
         )}
       </div>
-      {user.peran === 'PIC' && <button type="button" className="fab" aria-label="Tambah temuan" onClick={onInput}>+</button>}
+      {!!dipilih.length && (
+        <div className="terpilih" role="region" aria-label="Baris terpilih">
+          <p role="status"><b>{fmt(dipilih.length)} dipilih</b><span>Qty {fmt(jumlahPilih.qty)}</span><span>{fmt(jumlahPilih.kg)} kg</span><span>Rp {fmt(jumlahPilih.rp)}</span></p>
+          <div>
+            {!!bisaValidasi.length && <button type="button" className="ok" onClick={() => (yakin ? validasi() : setYakin(true))}>{yakin ? `Ya, validasi ${fmt(bisaValidasi.length)}` : `Validasi ${fmt(bisaValidasi.length)}`}</button>}
+            <button type="button" onClick={salin}>Salin</button>
+            <button type="button" onClick={() => unduh(dipilih)}>Excel</button>
+            <button type="button" onClick={() => { setPilih(new Set()); setYakin(false); }}>Batal</button>
+          </div>
+        </div>
+      )}
+      {user.peran === 'PIC' && !dipilih.length && <button type="button" className="fab" aria-label="Tambah temuan" onClick={onInput}>+</button>}
       {terpilih && <Rincian key={terpilih.uid} r={terpilih} user={user} onChanged={onChanged} tutup={() => setBuka('')} />}
       <details id="ekspor" onToggle={e => setCsv(e.currentTarget.open)}>
         <summary>Ekspor CSV</summary>
@@ -151,67 +197,6 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   );
 }
 
-const BISA_URUT: Record<string, keyof LocalRec> = { 'Lokasi temuan': 'plant', 'Asal Plant': 'asalplant', 'Tanggal temuan': 'tgl', 'Nama yang menemukan': 'pic', 'Jenis item': 'jenis', 'Nama Item': 'item', 'Total Berat': 'tonase', 'Asal reject': 'asal', 'Jenis defect': 'defect', 'category defect': 'kategori', 'Jumlah Pipa Reject': 'qty', 'Total Harga': 'total' };
-/* Kolom ringkas diambil dari susunan sheet: cukup ubah daftar ini untuk menambah atau mengurangi. */
-const RINGKAS = ['Nama Item', 'Jumlah Pipa Reject', 'Uom', 'Tanggal temuan', 'Jenis defect', 'Lokasi temuan', 'Status', 'Total Harga', 'Nama yang menemukan'];
-const PENDEK: Record<string, string> = { 'Nama Item': 'Item', 'Tanggal temuan': 'Tanggal', 'Jumlah Pipa Reject': 'Qty', 'Jenis defect': 'Defect', 'Lokasi temuan': 'Plant', 'Total Harga': 'Harga', 'Nama yang menemukan': 'PIC' };
-const JUDUL = [...SHEET, 'Status'];
-const isiBaris = (r: LocalRec) => [...barisSheet(r), r.status];
-const kelas = (l: string) => (l === 'Nama Item' ? 'nama' : ['Berat', 'Total Berat', 'Jumlah Pipa Reject', 'Harga', 'Total Harga'].includes(l) ? 'n' : undefined);
-const lencana = (s: string) => <span className={'badge s' + s.replace(/ /g, '')}>{s}</span>;
-
-type PropTabel = { penuhKolom: boolean; rows: LocalRec[]; semua: LocalRec[]; awal: number; urut: Urut; onUrut: (k: keyof LocalRec) => void; kolom: Record<number, string>; onKolom: (k: Record<number, string>) => void; onBuka: (uid: string) => void };
-function Tabel({ penuhKolom, rows, semua, awal, urut, onUrut, kolom, onKolom, onBuka }: PropTabel) {
-  const [penuh, setPenuh] = useState(false);
-  useEffect(() => {
-    if (!penuh) return;
-    const tutup = (e: KeyboardEvent) => { if (e.key === 'Escape') setPenuh(false); };
-    addEventListener('keydown', tutup);
-    return () => removeEventListener('keydown', tutup);
-  }, [penuh]);
-  const jumlah = useMemo(() => semua.reduce((n, r) => ({ 'Total Berat': n['Total Berat'] + num(r.tonase) * 1000, 'Jumlah Pipa Reject': n['Jumlah Pipa Reject'] + num(r.qty), 'Total Harga': n['Total Harga'] + num(r.total) }), { 'Total Berat': 0, 'Jumlah Pipa Reject': 0, 'Total Harga': 0 } as Record<string, number>), [semua]);
-  const tampilan = (penuhKolom ? JUDUL : RINGKAS).map(l => [l, JUDUL.indexOf(l)] as const);
-  return (
-    <div className={'lembar' + (penuh ? ' penuh' : '')}>
-      <div className="alat">
-        <span>{fmt(semua.length)} baris, ketuk untuk rincian</span>
-        {Object.values(kolom).some(Boolean) && <button type="button" onClick={() => onKolom({})}>Hapus filter kolom</button>}
-        <button type="button" aria-pressed={penuh} onClick={() => setPenuh(!penuh)}>{penuh ? 'Tutup layar penuh' : 'Layar penuh'}</button>
-      </div>
-      <div className="tbl" tabIndex={0} role="region" aria-label="Tabel temuan">
-        <table>
-          <thead>
-            <tr><th>No</th>{tampilan.map(([l]) => {
-              const k = l === 'Status' ? 'status' : BISA_URUT[l];
-              const aktif = !!k && urut.k === k;
-              return (
-                <th key={l} className={kelas(l)} aria-sort={aktif ? (urut.arah === 1 ? 'ascending' : 'descending') : undefined}>
-                  <button type="button" disabled={!k} onClick={() => onUrut(k)}>{(!penuhKolom && PENDEK[l]) || l}{aktif ? (urut.arah === 1 ? ' ↑' : ' ↓') : ''}</button>
-                </th>
-              );
-            })}</tr>
-            <tr className="cari"><th />{tampilan.map(([l, i]) => (
-              <th key={l} className={kelas(l)}><input aria-label={'Filter ' + l} placeholder="Filter" value={kolom[i] || ''} onChange={e => onKolom({ ...kolom, [i]: e.target.value })} /></th>
-            ))}</tr>
-          </thead>
-          <tbody>
-            {rows.map((r, n) => {
-              const isi = isiBaris(r);
-              return (
-                <tr key={r.uid} data-s={r.status} onClick={() => onBuka(r.uid)}>
-                  <th scope="row"><button type="button" aria-label={`Rincian baris ${awal + n + 1}`}>{awal + n + 1}</button></th>
-                  {tampilan.map(([l, i]) => <td key={l} className={kelas(l)}>{l === 'Status' ? lencana(r.status) : isi[i]}</td>)}
-                </tr>
-              );
-            })}
-          </tbody>
-          <tfoot><tr><th>Σ</th>{tampilan.map(([l]) => <td key={l} className={kelas(l)}>{l in jumlah ? fmt(jumlah[l]) : ''}</td>)}</tr></tfoot>
-        </table>
-      </div>
-    </div>
-  );
-}
-
 /** Foto baru dimuat saat kartunya mendekati layar (hemat memori dan kuota). */
 export function usePhoto(r: LocalRec) {
   const ref = useRef<HTMLDivElement>(null);
@@ -245,9 +230,7 @@ function Rincian({ r, user, onChanged, tutup }: { r: LocalRec; user: User; onCha
   async function ubah(status: Status, why = '') {
     if (busy.current) return;
     busy.current = true;
-    const log = [...(r.log || []), `${user.nama}: ${status} (${new Date().toLocaleString('id-ID')})`];
-    await (await db).put('records', { ...r, status, alasan: why, log });
-    await enqueue({ t: 'status', by: user.nama, uid: r.uid, status, alasan: why });
+    await ubahStatus(r, user, status, why);
     onChanged();
     busy.current = false;
   }

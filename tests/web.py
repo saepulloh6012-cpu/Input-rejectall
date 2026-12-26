@@ -95,7 +95,7 @@ with sync_playwright() as p:
     tab(pg, 'Data')
     expect(pg.locator('tr[data-s]')).to_have_count(1)
     expect(pg.locator('tr[data-s]')).to_contain_text('ITEM LAMA')
-    pg.locator('tr[data-s] th button').first.click()
+    pg.locator('tr[data-s] button.rinci').first.click()
     expect(pg.locator('.detail img')).to_have_count(1)
     pg.locator('.detail .hd button').click()
     tab(pg, 'Input')
@@ -382,6 +382,56 @@ with sync_playwright() as p:
         jawab(p5, 'sub', 'Fitting Import')  # item tambahan Admin masuk sub yang dipilih
         jawab(p5, 'item', 'ITEM BARU X')
         expect(p5.locator('#artikel')).to_have_value('A1')
+
+    if not ONLINE:
+        # tabel Data ala Excel: filter pilih nilai, urut, atur kolom, pilih baris, validasi massal
+        for lebar in (390, 1280):
+            ctx6, p6 = buka()
+            p6.set_viewport_size({'width': lebar, 'height': 900})
+            p6.select_option('#akun', 'Admin')
+            p6.locator('summary', has_text='Data contoh').click()
+            p6.get_by_role('button', name='Isi data contoh').click()
+            alat = p6.locator('#p1 .lembar .alat span')
+            expect(alat).to_have_text('150 baris')
+            expect(p6.locator('#p1 tbody tr').first.locator('td').nth(3)).to_have_text(__import__('re').compile(r'^\d\d/\d\d/\d{4}$'))
+            menu = p6.locator('dialog.menukolom')
+            p6.get_by_role('button', name='Urutkan dan filter Plant').click()
+            menu.locator('.opsi.semua input').uncheck()
+            expect(menu.get_by_role('button', name='Terapkan')).to_be_disabled()
+            menu.locator('.daftar label', has_text='Plant Cibitung').locator('input').check()
+            menu.get_by_role('button', name='Terapkan').click()
+            expect(menu).to_have_count(0)
+            expect(alat).not_to_have_text('150 baris')
+            expect(p6.locator('#p1 tbody')).not_to_contain_text('Plant Lemah Abang')
+            p6.get_by_role('button', name='Urutkan dan filter Qty').click()
+            menu.get_by_role('button', name='Terbesar dulu').click()
+            qty = [int(x) for x in p6.locator('#p1 tbody tr td:nth-child(3)').all_inner_texts()]
+            assert qty == sorted(qty, reverse=True), qty
+            p6.get_by_role('button', name='Hapus filter Plant').click()
+            expect(alat).to_have_text('150 baris')
+            # cari di menu = hanya yang cocok yang dipakai
+            p6.get_by_role('button', name='Urutkan dan filter Status').click()
+            menu.get_by_label('Cari nilai').fill('menunggu admin')
+            menu.get_by_label('Cari nilai').press('Enter')
+            expect(p6.locator('#p1 tbody')).not_to_contain_text('Tervalidasi')
+            p6.get_by_label('Pilih baris 1', exact=True).check()
+            p6.get_by_label('Pilih baris 2', exact=True).check()
+            bar = p6.locator('.terpilih')
+            expect(bar).to_contain_text('2 dipilih')
+            expect(p6.locator('dialog.detail')).to_have_count(0)  # centang tidak membuka rincian
+            bar.get_by_role('button', name='Validasi 2').click()
+            bar.get_by_role('button', name='Ya, validasi 2').click()
+            expect(bar).to_have_count(0)
+            p6.get_by_role('button', name='Atur kolom').click()
+            menu.get_by_label('Uom', exact=True).uncheck()
+            menu.get_by_label('Article', exact=True).check()
+            menu.get_by_role('button', name='Selesai').click()
+            expect(p6.get_by_role('button', name='Urutkan dan filter Uom')).to_have_count(0)
+            expect(p6.get_by_role('button', name='Urutkan dan filter Article')).to_have_count(1)
+            p6.get_by_role('button', name='Rincian baris 1', exact=True).click()
+            expect(p6.locator('dialog.detail')).to_be_visible()
+            assert p6.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            ctx6.close()
 
     assert not errs, errs
     b.close()

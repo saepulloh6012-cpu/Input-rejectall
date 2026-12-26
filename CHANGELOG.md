@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-26: Tabel Data: filter ala Excel per kolom, atur kolom, pilih banyak baris (total, salin, Excel, validasi), format tanggal dan angka Indonesia.
+
 - 2026-12-26: Rapikan tampilan: halaman Data dan Dashboard saat kosong, toolbar Data, bilah progres form, tombol panduan.
 
 - 2026-12-26: Akun **Teknisi** (perbaikan dan pengaturan teknis). Link Apps Script disimpan di Supabase dan cukup ditempel di Setting; inputan otomatis tertulis ke sheet `Data`; master bisa diambil dari sheet `Master` dan `Jenis_defect`.
