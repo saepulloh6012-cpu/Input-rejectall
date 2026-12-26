@@ -1,0 +1,37 @@
+# Berjalan otomatis setiap push dan pull request: tes server (PostgreSQL) dan build web.
+name: Periksa otomatis
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  periksa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: tes
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm ci --prefix web
+      - name: Tes server
+        run: node --test --test-force-exit --test-timeout=60000 server/test/api.test.js
+        env:
+          DATABASE_URL: postgres://postgres:tes@localhost:5432/postgres
+      - name: Build web
+        run: npm run build --prefix web
