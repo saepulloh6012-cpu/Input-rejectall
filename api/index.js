@@ -3,7 +3,7 @@ import { createApp } from '../server/src/app.js';
 
 let app;
 const siap = () => (app ??= createApp({
-  databaseUrl: process.env.DATABASE_URL || process.env.POSTGRES_URL,
+  databaseUrl: process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.REJECT_POSTGRES_URL,
   redisUrl: process.env.REDIS_URL, // opsional
   adminUser: process.env.ADMIN_USER || undefined,
   adminPassword: process.env.ADMIN_PASSWORD,
@@ -15,7 +15,7 @@ const siap = () => (app ??= createApp({
 
 /** Pesan yang menunjuk ke setelan yang salah, tanpa membocorkan isinya. */
 export function petunjuk(e, env = process.env) {
-  const url = env.DATABASE_URL || env.POSTGRES_URL;
+  const url = env.DATABASE_URL || env.POSTGRES_URL || env.REJECT_POSTGRES_URL;
   if (!url) return 'DATABASE_URL belum diisi di Vercel. Isi lalu Redeploy.';
   if (!env.ADMIN_PASSWORD || env.ADMIN_PASSWORD.length < 8) return 'ADMIN_PASSWORD belum diisi atau kurang dari 8 karakter. Isi lalu Redeploy.';
   const s = `${e?.code} ${e?.message}`;

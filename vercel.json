@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm ci && npm ci --prefix web",
-  "buildCommand": "if [ -n \"$DATABASE_URL$POSTGRES_URL\" ]; then export VITE_API_URL=/api; fi; npm run build --prefix web",
+  "buildCommand": "if [ -n \"$DATABASE_URL$POSTGRES_URL$REJECT_POSTGRES_URL\" ]; then export VITE_API_URL=/api; fi; npm run build --prefix web",
   "outputDirectory": "web/dist",
   "regions": [
     "sin1"
